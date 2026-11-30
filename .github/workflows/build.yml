@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Publish this version (e.g. 1.8.2) from main: builds, tags vX.Y.Z and attaches the APK'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -50,8 +55,19 @@ jobs:
           echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - name: Version
+        env:
+          RELEASE: ${{ github.event.inputs.release }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [ -n "$RELEASE" ]; then
+            # "Направи версия": only from main, a plain X.Y.Z, and never over an existing version.
+            [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::Versions are published from main only"; exit 1; }
+            [[ "$RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version must look like 1.8.2"; exit 1; }
+            if git ls-remote --exit-code --tags origin "refs/tags/v$RELEASE" > /dev/null; then
+              echo "::error::v$RELEASE already exists"; exit 1
+            fi
+            NAME="$RELEASE"
+            echo "RELEASE_TAG=v$RELEASE" >> "$GITHUB_ENV"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             NAME="${GITHUB_REF_NAME#v}"
           else
             NAME="1.0.${GITHUB_RUN_NUMBER}-dev"
@@ -88,6 +104,18 @@ jobs:
         with:
           files: DnevenTapet-*.apk
           body_path: RELEASE_NOTES.md
+
+      # Started with a version number: the tag, the release page and the APK in one go (no "Publish" click).
+      - name: Create the release
+        if: env.RELEASE_TAG != ''
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ env.RELEASE_TAG }}
+          files: DnevenTapet-*.apk
+          body_path: RELEASE_NOTES.md
+          make_latest: true
 
   emulator:
     name: Emulator check, Android ${{ matrix.api-level == 24 && '7.0' || '15' }}
