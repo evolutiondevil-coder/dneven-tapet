@@ -249,6 +249,16 @@ adb shell input tap 540 1000
 shot 16c-greeting-skipped 1
 if has_text "Следваща"; then echo "OK: a tap ends the opening greeting"; else echo "FAIL: tap during the opening greeting"; fi | tee -a "$OUT/summary.txt"
 
+# The logo animation as people see it: animations on for one cold start, three moments of it.
+adb shell settings put global animator_duration_scale 1
+adb shell am force-stop bg.dnevnitapet
+adb shell am start -n bg.dnevnitapet/.ui.MainActivity > /dev/null
+sleep 0.5; echo "== 18a-splash-0.5s"; adb exec-out screencap -p > "$OUT/18a-splash-05.png"
+sleep 0.5; echo "== 18b-splash-1s"; adb exec-out screencap -p > "$OUT/18b-splash-10.png"
+sleep 0.6; echo "== 18c-splash-1.6s"; adb exec-out screencap -p > "$OUT/18c-splash-16.png"
+sleep 3
+adb shell settings put global animator_duration_scale 0
+
 # "Пауза за изкуство" (a test-build switch opens it at once): the first painting asks whether more should come.
 adb shell am start -S -W -n bg.dnevnitapet/.ui.MainActivity --ez debugArt true > /dev/null
 shot 17-art-break 15
