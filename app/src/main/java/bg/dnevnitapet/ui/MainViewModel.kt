@@ -528,18 +528,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastPhrase: String? = null
     private var resumedBefore = false
 
-    /** The logo animation when the app starts (about 2 s); the greeting comes after it. */
-    private val _splash = MutableStateFlow(true)
-    val splash: StateFlow<Boolean> = _splash.asStateFlow()
-    private var entranceAfterSplash = false
+    /**
+     * The logo animation when the app starts: the logo on colour ([SplashPhase.LOGO]), the colour
+     * turns into the picture while the logo flies to its place in the bar ([SplashPhase.REVEAL]),
+     * it has landed and the buttons come ([SplashPhase.LANDED]), gone ([SplashPhase.DONE]).
+     */
+    enum class SplashPhase { LOGO, REVEAL, LANDED, DONE }
 
-    fun splashDone() {
-        if (!_splash.value) return
-        _splash.value = false
-        if (entranceAfterSplash) {
-            entranceAfterSplash = false
-            checkEntrance()
-        }
+    private val _splash = MutableStateFlow(SplashPhase.LOGO)
+    val splash: StateFlow<SplashPhase> = _splash.asStateFlow()
+
+    /** The two backgrounds take turns: the blurred logo colours one time, the sunset the next. */
+    val splashSunset: Boolean = run {
+        val prefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
+        val n = prefs.getInt("splashes", 0)
+        prefs.edit().putInt("splashes", n + 1).apply()
+        n % 2 == 1
+    }
+
+    fun splashPhase(phase: SplashPhase) {
+        if (phase.ordinal > _splash.value.ordinal) _splash.value = phase
     }
 
     /** At every opening: new pictures from the sources, a few swipes after the current one. */
@@ -604,7 +612,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkWelcome()
         if (opened) {
             artShownThisOpening = false
-            if (_splash.value) entranceAfterSplash = true else checkEntrance()
+            checkEntrance()
             addFreshPictures()
             recordOpenedDay()
             loadDayFact()

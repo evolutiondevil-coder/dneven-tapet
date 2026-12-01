@@ -113,8 +113,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 // The app starts: the logo animation (about 2 s); the greeting follows it.
-                val splash by vm.splash.collectAsStateWithLifecycle()
-                if (splash) SplashLogo(onDone = vm::splashDone)
+                val splashPhase by vm.splash.collectAsStateWithLifecycle()
+                val splash = splashPhase != MainViewModel.SplashPhase.DONE
+                if (splash) SplashLogo(sunset = vm.splashSunset, onPhase = vm::splashPhase)
                 // A newer version on GitHub: asked at every start until it is installed.
                 val release by vm.updateAvailable.collectAsStateWithLifecycle()
                 val dismissed by vm.updatePromptDismissed.collectAsStateWithLifecycle()

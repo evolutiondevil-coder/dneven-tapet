@@ -1,37 +1,40 @@
 package bg.dnevnitapet.ui
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOutCubic
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import bg.dnevnitapet.R
 import bg.dnevnitapet.i18n.tr
@@ -39,87 +42,116 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The app starts. Android 12+ first shows its own splash: the round logo in the middle of a dark
- * screen. This continues from exactly there – the same round logo in the same place lifts up a
- * little, a warm glow opens behind it and the name rises under it; after about two seconds
- * everything fades into the main screen (where the greeting follows). Meanwhile the app already
- * looks for a new version and new pictures.
+ * The app starts. The round logo rests on colour that continues it – one time its own colours
+ * blurred over the whole screen, the next time the sunset of the logo – and "breathes" for a
+ * moment. Then the colour slowly turns into today's picture (the main screen underneath) while the
+ * logo shrinks and flies to its place in the bar at the top. About 2.5 seconds.
  */
 @Composable
-fun SplashLogo(onDone: () -> Unit) {
-    // Older Android has no splash of its own: there the logo first appears.
-    val systemSplash = android.os.Build.VERSION.SDK_INT >= 31
+fun SplashLogo(sunset: Boolean, onPhase: (MainViewModel.SplashPhase) -> Unit) {
+    // Android 12+ has shown the round logo already: start from exactly that; older phones fade it in.
+    val systemSplash = Build.VERSION.SDK_INT >= 31
     val appear = remember { Animatable(if (systemSplash) 1f else 0f) }
-    val lift = remember { Animatable(0f) }
-    val name = remember { Animatable(0f) }
-    val fade = remember { Animatable(1f) }
+    val breathe = remember { Animatable(0f) }
+    val fly = remember { Animatable(0f) }
+    val gone = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        if (!systemSplash) appear.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 260f))
-        delay(150)
-        launch { lift.animateTo(1f, tween(700, easing = EaseOutCubic)) }
-        delay(300)
-        name.animateTo(1f, tween(500, easing = EaseOutCubic))
-        delay(650)
-        fade.animateTo(0f, tween(350))
-        onDone()
+        launch { appear.animateTo(1f, tween(350)) }
+        breathe.animateTo(1f, tween(900, easing = EaseInOutSine))
+        onPhase(MainViewModel.SplashPhase.REVEAL)
+        launch {
+            delay(1050)
+            onPhase(MainViewModel.SplashPhase.LANDED)
+        }
+        fly.animateTo(1f, tween(1300, easing = CubicBezierEasing(0.5f, 0f, 0.2f, 1f)))
+        gone.animateTo(1f, tween(200))
+        onPhase(MainViewModel.SplashPhase.DONE)
     }
-    Box(
+
+    BoxWithConstraints(
         Modifier.fillMaxSize()
-            .graphicsLayer { alpha = fade.value }
-            .background(Color(0xFF17120E))
-            // Taps wait for the animation (it is short).
             .pointerInput(Unit) { detectTapGestures { } }
             .semantics { contentDescription = tr("Дневен тапет") },
-        contentAlignment = Alignment.Center,
     ) {
-        // A soft orange glow that opens behind the logo.
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        // The colour, fading into the picture underneath.
         Box(
-            Modifier.size(300.dp)
-                .graphicsLayer {
-                    translationY = -LIFT.toPx() * lift.value
-                    alpha = lift.value
-                    scaleX = 0.5f + 0.5f * lift.value
-                    scaleY = 0.5f + 0.5f * lift.value
-                }
-                .background(Brush.radialGradient(listOf(SelectedOrange.copy(alpha = 0.38f), Color.Transparent)), CircleShape),
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = 1f - fly.value
+                val s = 1f + 0.08f * fly.value
+                scaleX = s
+                scaleY = s
+            },
+        ) {
+            if (sunset) SunsetSky() else LogoHaze()
+        }
+        // A soft light that breathes behind the logo before it flies.
+        Box(
+            Modifier.align(Alignment.Center).size(320.dp).graphicsLayer {
+                val b = breathe.value
+                alpha = (if (b < 0.6f) b / 0.6f else 1f) * (1f - fly.value)
+                scaleX = 0.8f + 0.3f * b
+                scaleY = 0.8f + 0.3f * b
+            }.background(Brush.radialGradient(listOf(Color(0x99FFF0D2), Color(0x00FFD7A0))), CircleShape),
         )
-        // The round logo, where the system's splash left it (160 dp in the middle).
+        // The logo: from the middle (where the system's splash left it) to the bar at the top left.
+        val start = 160.dp
+        val end = 32.dp
         Image(
             painterResource(R.mipmap.ic_launcher_background),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(160.dp)
+            modifier = Modifier.align(Alignment.Center).size(start)
                 .graphicsLayer {
-                    val s = (0.7f + 0.3f * appear.value) * (1f - 0.2f * lift.value)
-                    alpha = appear.value.coerceIn(0f, 1f)
+                    val f = fly.value
+                    val b = breathe.value
+                    val size = start.toPx() + (end.toPx() - start.toPx()) * f
+                    val s = size / start.toPx() * (0.75f + 0.25f * appear.value) * (1f + 0.04f * b * (1f - f))
                     scaleX = s
                     scaleY = s
-                    translationY = -LIFT.toPx() * lift.value
+                    // Centre of the logo in the bar: 10 + 4 + 16 dp from the left, status bar + 28 dp from the top.
+                    val targetX = 30.dp.toPx() - maxWidth.toPx() / 2f
+                    val targetY = statusTop.toPx() + 28.dp.toPx() - maxHeight.toPx() / 2f
+                    translationX = targetX * f
+                    translationY = targetY * f
+                    alpha = appear.value * (1f - gone.value)
                 }
-                .clip(CircleShape),
+                .shadow(((1f - fly.value) * 16f).dp, CircleShape)
+                .clip(CircleShape)
+                .border(3.dp, Color.White.copy(alpha = 0.55f * breathe.value * (1f - fly.value)), CircleShape),
         )
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(top = 150.dp).graphicsLayer {
-                alpha = name.value
-                translationY = (1f - name.value) * 16.dp.toPx()
-            },
-        ) {
-            Text(
-                tr("Дневен тапет"),
-                color = Color.White,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                tr("Нов тапет всеки ден"),
-                color = Color(0xFFD8C3B4),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
     }
 }
 
-/** How far the logo rises to make room for the name. */
-private val LIFT = 56.dp
+/** The logo's own colours, blurred over the whole screen (a gradient of them on Android before 12). */
+@Composable
+private fun LogoHaze() {
+    if (Build.VERSION.SDK_INT >= 31) {
+        Image(
+            painterResource(R.mipmap.ic_launcher_background),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.35f) }),
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = 1.3f
+                scaleY = 1.3f
+            }.blur(56.dp),
+        )
+    } else {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0xFFF59A62), Color(0xFFFFC56E), Color(0xFFF7956C), Color(0xFFE58C8F), Color(0xFF5F8EC4))),
+            ),
+        )
+    }
+}
+
+/** The sunset of the logo: a lavender sky, pink, and a golden sun in the middle. */
+@Composable
+private fun SunsetSky() {
+    Box(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF7E74C6), Color(0xFFC27DB4), Color(0xFFF49A86), Color(0xFFE08AA0), Color(0xFF6F67B0))))
+            .background(Brush.radialGradient(listOf(Color(0xF2FFD68C), Color(0xBFFFAA6E), Color(0x00FF8C78)))),
+    )
+}

@@ -5,4 +5,6 @@
     <color name="widget_text">#FFFFFFFF</color>
     <color name="widget_next_background">#FFFFFFFF</color>
     <color name="widget_next_icon">#FF101418</color>
+    <!-- The system splash (Android 12+): a warm colour from the middle of the logo. -->
+    <color name="splash_background">#FFE9967A</color>
 </resources>

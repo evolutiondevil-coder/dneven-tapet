@@ -194,20 +194,39 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
             pictureScale.snapTo(ENTRANCE_ZOOM)
             controlsIn.snapTo(0f)
             phraseAlpha.snapTo(0f)
-            // With a phrase about 4 seconds in all (a tap ends it); after the morning greeting only the motion.
             val withPhrase = e.phrase.isNotEmpty()
-            coroutineScope {
-                launch {
-                    pictureScale.animateTo(1f, tween(if (withPhrase) 3200 else 1400, easing = CubicBezierEasing(0.2f, 0.7f, 0.2f, 1f)))
+            // A cold start: the logo animation leads in. The picture settles while the colour fades
+            // into it, the phrase shows over it, and the buttons rise when the logo has landed.
+            if (vm.splash.value != MainViewModel.SplashPhase.DONE) {
+                vm.splash.first { it != MainViewModel.SplashPhase.LOGO }
+                coroutineScope {
+                    launch { pictureScale.animateTo(1f, tween(2400, easing = CubicBezierEasing(0.2f, 0.7f, 0.2f, 1f))) }
+                    launch {
+                        vm.splash.first { it.ordinal >= MainViewModel.SplashPhase.LANDED.ordinal }
+                        controlsIn.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+                    }
+                    if (withPhrase) {
+                        delay(450)
+                        phraseAlpha.animateTo(1f, tween(500))
+                        delay(2200)
+                        phraseAlpha.animateTo(0f, tween(600))
+                    }
                 }
-                launch {
-                    delay(if (withPhrase) 3300L else 150L)
-                    controlsIn.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
-                }
-                if (withPhrase) {
-                    phraseAlpha.animateTo(1f, tween(450))
-                    delay(2850)
-                    phraseAlpha.animateTo(0f, tween(600))
+            } else {
+                // With a phrase about 4 seconds in all (a tap ends it); after the morning greeting only the motion.
+                coroutineScope {
+                    launch {
+                        pictureScale.animateTo(1f, tween(if (withPhrase) 3200 else 1400, easing = CubicBezierEasing(0.2f, 0.7f, 0.2f, 1f)))
+                    }
+                    launch {
+                        delay(if (withPhrase) 3300L else 150L)
+                        controlsIn.animateTo(1f, tween(600, easing = FastOutSlowInEasing))
+                    }
+                    if (withPhrase) {
+                        phraseAlpha.animateTo(1f, tween(450))
+                        delay(2850)
+                        phraseAlpha.animateTo(0f, tween(600))
+                    }
                 }
             }
         } finally {
