@@ -1,11 +1,11 @@
-## What's new in v1.8.2
+## What's new in v1.8.3
 
-- **A logo animation at start:** the logo rises with a warm glow and the name appears under it – about 2 seconds, then the greeting.
-- **New versions download right away:** at start the app looks for a new version and downloads it, so “Update” installs almost at once.
-- **New pictures at every opening:** after 3–4 swipes to the right fresh suggestions come, and the earlier pictures stay.
+- **A new way the app opens:** the round logo rests on colour – one time the logo's own colours blurred, the next time its sunset – and “breathes” for a moment.
+- **Smoothly into the picture:** the colour slowly turns into today's wallpaper while the logo flies to its place at the top left. The greeting shows over the picture and the buttons rise as the logo lands.
+- **No black screen:** even Android's first screen is a warm colour from the logo.
 
-## In v1.8.1
+## In v1.8.2
 
-- “Art break” is rebuilt and comes only if you want it.
+- New versions download at start, and every opening brings new pictures.
 
 **Install:** on the phone tap the file `DnevenTapet-….apk` below (under “Assets”) and open it.
