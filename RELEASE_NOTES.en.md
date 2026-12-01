@@ -1,11 +1,11 @@
-## What's new in v1.8.1
+## What's new in v1.8.2
 
-- **“Art break” is rebuilt:** a clean title without machine text, the painter and the year, a short description, buttons that always fit, and a close button.
-- **Less often, and only if you want:** a painting comes every 30 pictures you browse, at most once while the app is open. The first one asks whether more should come – they come only after “Yes”.
-- **A new version is offered by itself when the app opens:** if the internet is not ready yet, the app tries again shortly.
+- **A logo animation at start:** the logo rises with a warm glow and the name appears under it – about 2 seconds, then the greeting.
+- **New versions download right away:** at start the app looks for a new version and downloads it, so “Update” installs almost at once.
+- **New pictures at every opening:** after 3–4 swipes to the right fresh suggestions come, and the earlier pictures stay.
 
-## In v1.8.0
+## In v1.8.1
 
-- A new, more modern look: warm colours, a new font, smooth transitions and reviewed texts.
+- “Art break” is rebuilt and comes only if you want it.
 
 **Install:** on the phone tap the file `DnevenTapet-….apk` below (under “Assets”) and open it.
