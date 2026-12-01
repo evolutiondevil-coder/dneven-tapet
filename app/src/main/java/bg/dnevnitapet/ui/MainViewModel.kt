@@ -430,11 +430,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // question is asked again a few times instead of trusting an old answer.
             updateJob?.cancel()
             updateJob = viewModelScope.launch {
+                var found: bg.dnevnitapet.update.ReleaseInfo? = null
+                var answered = false
                 for (wait in listOf(0L, 4_000L, 10_000L, 30_000L)) {
                     kotlinx.coroutines.delay(wait)
-                    if (runCatching { graph.updater.check(minGapMs = UPDATE_CHECK_GAP_MS, allowStale = false) }.isSuccess) return@launch
+                    val r = runCatching { graph.updater.check(minGapMs = UPDATE_CHECK_GAP_MS, allowStale = false) }
+                    if (r.isSuccess) {
+                        found = r.getOrNull()
+                        answered = true
+                        break
+                    }
                 }
-                runCatching { graph.updater.check(minGapMs = UPDATE_CHECK_GAP_MS) }
+                if (!answered) found = runCatching { graph.updater.check(minGapMs = UPDATE_CHECK_GAP_MS) }.getOrNull()
+                // A new version: its file is downloaded right away, so "Обнови" installs without waiting.
+                // (Over mobile data only when the app may use it – "Само Wi-Fi" is respected.)
+                if (found != null && bg.dnevnitapet.wallpaper.DeviceInfo.isNetworkAllowed(getApplication(), settings.value)) {
+                    val release = found
+                    graph.appScope.launch { runCatching { graph.updater.download(release) } }
+                }
             }
             return
         }
@@ -515,6 +528,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastPhrase: String? = null
     private var resumedBefore = false
 
+    /** The logo animation when the app starts (about 2 s); the greeting comes after it. */
+    private val _splash = MutableStateFlow(true)
+    val splash: StateFlow<Boolean> = _splash.asStateFlow()
+    private var entranceAfterSplash = false
+
+    fun splashDone() {
+        if (!_splash.value) return
+        _splash.value = false
+        if (entranceAfterSplash) {
+            entranceAfterSplash = false
+            checkEntrance()
+        }
+    }
+
+    /** At every opening: new pictures from the sources, a few swipes after the current one. */
+    private fun addFreshPictures() {
+        if (!settings.value.onboarded) return
+        graph.appScope.launch { runCatching { engine.addFresh(forBrowsing = onlineView()) } }
+    }
+
     fun entranceDone() {
         _entrance.value = null
     }
@@ -571,7 +604,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkWelcome()
         if (opened) {
             artShownThisOpening = false
-            checkEntrance()
+            if (_splash.value) entranceAfterSplash = true else checkEntrance()
+            addFreshPictures()
             recordOpenedDay()
             loadDayFact()
             // Bulgarian titles: the language pack comes once over Wi-Fi, then everything is translated on the phone.

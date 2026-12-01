@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -146,7 +147,12 @@ class Updater(private val context: Context, private val http: Http) {
     }
 
     /** Downloads the release's APK (kept for a retry) and checks that it is really this app. */
-    suspend fun download(release: ReleaseInfo): File = withContext(Dispatchers.IO) {
+    private val downloadLock = kotlinx.coroutines.sync.Mutex()
+
+    /** (One download at a time: the early download at opening and "Обнови" may meet.) */
+    suspend fun download(release: ReleaseInfo): File = downloadLock.withLock { downloadOnce(release) }
+
+    private suspend fun downloadOnce(release: ReleaseInfo): File = withContext(Dispatchers.IO) {
         dir.mkdirs()
         val file = File(dir, "DnevenTapet-${release.version}.apk")
         if (!(file.exists() && release.apkSize > 0 && file.length() == release.apkSize && isThisApp(file))) {

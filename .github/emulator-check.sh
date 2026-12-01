@@ -101,6 +101,8 @@ install_apk() {
 # The app from a fresh install: welcome screen, then "Start" downloads and sets the first picture.
 install_apk app/build/outputs/apk/debug/app-debug.apk bg.dnevnitapet
 adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity
+# The logo animation of a cold start (about 2 s; shorter here, as the emulator's animations are off).
+shot 01a-splash 0
 shot 01b-language 5
 # First start: the language. Bulgarian (the emulator is English, so the app restarts in Bulgarian).
 tap "Български" && sleep 8

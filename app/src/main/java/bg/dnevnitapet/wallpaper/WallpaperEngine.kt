@@ -720,6 +720,8 @@ class WallpaperEngine(
         budgetMs: Long = 8 * 60_000L,
         minFetchGapMs: Long = MIN_FETCH_GAP,
         forBrowsing: Boolean = false,
+        /** Where new pictures go in the queue (null: at the end). */
+        insertAt: Int? = null,
     ): Int = refillMutex.withLock {
         withContext(Dispatchers.IO) {
             if (settings.value.photoMode == PhotoMode.MINE && !forBrowsing) return@withContext 0
@@ -741,8 +743,9 @@ class WallpaperEngine(
                 try {
                     val stored = prepare(candidate)
                     library.update { st ->
+                        val at = insertAt?.let { (it + added).coerceIn(0, st.queue.size) } ?: st.queue.size
                         st.copy(
-                            queue = st.queue + stored,
+                            queue = st.queue.take(at) + stored + st.queue.drop(at),
                             pool = st.pool.filter { it.key != candidate.key },
                             lastSourceUsed = candidate.sourceId,
                         )
@@ -762,6 +765,16 @@ class WallpaperEngine(
             cleanupFiles()
             added
         }
+    }
+
+    /**
+     * At every opening of the app: a few new pictures from the sources, placed after the first
+     * [after] upcoming ones – the pictures already prepared stay, and new ones come a few swipes on.
+     */
+    suspend fun addFresh(count: Int = FRESH_ON_OPEN, after: Int = FRESH_ON_OPEN, forBrowsing: Boolean = false): Int {
+        val size = library.value.queue.size
+        if (size >= FRESH_QUEUE_LIMIT) return 0
+        return refill(minQueue = size + count, budgetMs = 90_000L, minFetchGapMs = 5 * 60_000L, forBrowsing = forBrowsing, insertAt = after)
     }
 
     /**
@@ -941,6 +954,10 @@ class WallpaperEngine(
     companion object {
         /** Prepared pictures kept ready: instant "Next", also offline. ~1.5 MB each. */
         const val QUEUE_SIZE = 5
+
+        /** New pictures at every opening, and up to how many prepared pictures that goes on. */
+        const val FRESH_ON_OPEN = 3
+        const val FRESH_QUEUE_LIMIT = 24
         const val HISTORY_SIZE = 30
         /** Longest side of the kept copy of an own photo (enough for re-cutting, small on disk). */
         private const val MINE_SOURCE_SIDE = 2560
