@@ -252,10 +252,11 @@ if has_text "Следваща"; then echo "OK: a tap ends the opening greeting";
 # The logo animation as people see it: animations on for one cold start, three moments of it.
 adb shell settings put global animator_duration_scale 1
 adb shell am force-stop bg.dnevnitapet
-adb shell am start -n bg.dnevnitapet/.ui.MainActivity > /dev/null
-sleep 0.5; echo "== 18a-splash-0.5s"; adb exec-out screencap -p > "$OUT/18a-splash-05.png"
-sleep 0.5; echo "== 18b-splash-1s"; adb exec-out screencap -p > "$OUT/18b-splash-10.png"
-sleep 0.6; echo "== 18c-splash-1.6s"; adb exec-out screencap -p > "$OUT/18c-splash-16.png"
+# (-W: the first frame of the app is drawn, i.e. the system's own splash is over.)
+adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
+sleep 0.2; echo "== 18a-splash-start"; adb exec-out screencap -p > "$OUT/18a-splash-05.png"
+sleep 0.5; echo "== 18b-splash-middle"; adb exec-out screencap -p > "$OUT/18b-splash-10.png"
+sleep 0.5; echo "== 18c-splash-name"; adb exec-out screencap -p > "$OUT/18c-splash-16.png"
 sleep 3
 adb shell settings put global animator_duration_scale 0
 

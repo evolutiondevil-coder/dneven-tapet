@@ -7,15 +7,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,82 +39,87 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The app starts: the logo springs up with a warm glow, the name rises under it, and after about
- * two seconds everything fades into the main screen (where the greeting follows). Meanwhile the
- * app already looks for a new version and new pictures.
+ * The app starts. Android 12+ first shows its own splash: the round logo in the middle of a dark
+ * screen. This continues from exactly there – the same round logo in the same place lifts up a
+ * little, a warm glow opens behind it and the name rises under it; after about two seconds
+ * everything fades into the main screen (where the greeting follows). Meanwhile the app already
+ * looks for a new version and new pictures.
  */
 @Composable
 fun SplashLogo(onDone: () -> Unit) {
-    val logo = remember { Animatable(0f) }
+    // Older Android has no splash of its own: there the logo first appears.
+    val systemSplash = android.os.Build.VERSION.SDK_INT >= 31
+    val appear = remember { Animatable(if (systemSplash) 1f else 0f) }
+    val lift = remember { Animatable(0f) }
     val name = remember { Animatable(0f) }
-    val glow = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
-        launch { logo.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 220f)) }
-        launch { glow.animateTo(1f, tween(1400, easing = EaseOutCubic)) }
-        delay(350)
+        if (!systemSplash) appear.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 260f))
+        delay(150)
+        launch { lift.animateTo(1f, tween(700, easing = EaseOutCubic)) }
+        delay(300)
         name.animateTo(1f, tween(500, easing = EaseOutCubic))
-        delay(800)
+        delay(650)
         fade.animateTo(0f, tween(350))
         onDone()
     }
     Box(
         Modifier.fillMaxSize()
             .graphicsLayer { alpha = fade.value }
-            .background(Brush.radialGradient(listOf(Color(0xFF3A2A1C), Color(0xFF17120E)), radius = 1300f))
+            .background(Color(0xFF17120E))
             // Taps wait for the animation (it is short).
             .pointerInput(Unit) { detectTapGestures { } }
             .semantics { contentDescription = tr("Дневен тапет") },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.size(180.dp), contentAlignment = Alignment.Center) {
-                // A soft orange glow that opens behind the logo.
-                Box(
-                    Modifier.size(180.dp)
-                        .graphicsLayer {
-                            alpha = glow.value * 0.9f
-                            scaleX = 0.6f + 0.4f * glow.value
-                            scaleY = 0.6f + 0.4f * glow.value
-                        }
-                        .background(Brush.radialGradient(listOf(SelectedOrange.copy(alpha = 0.45f), Color.Transparent)), CircleShape),
-                )
-                Image(
-                    painterResource(R.mipmap.ic_launcher_background),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(112.dp)
-                        .graphicsLayer {
-                            val v = logo.value
-                            alpha = v.coerceIn(0f, 1f)
-                            scaleX = 0.6f + 0.4f * v
-                            scaleY = 0.6f + 0.4f * v
-                            rotationZ = (1f - v) * -10f
-                        }
-                        .shadow(18.dp, RoundedCornerShape(30.dp))
-                        .clip(RoundedCornerShape(30.dp)),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.graphicsLayer {
-                    alpha = name.value
-                    translationY = (1f - name.value) * 16.dp.toPx()
-                },
-            ) {
-                Text(
-                    tr("Дневен тапет"),
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(
-                    tr("Нов тапет всеки ден"),
-                    color = Color(0xFFD8C3B4),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+        // A soft orange glow that opens behind the logo.
+        Box(
+            Modifier.size(300.dp)
+                .graphicsLayer {
+                    translationY = -LIFT.toPx() * lift.value
+                    alpha = lift.value
+                    scaleX = 0.5f + 0.5f * lift.value
+                    scaleY = 0.5f + 0.5f * lift.value
+                }
+                .background(Brush.radialGradient(listOf(SelectedOrange.copy(alpha = 0.38f), Color.Transparent)), CircleShape),
+        )
+        // The round logo, where the system's splash left it (160 dp in the middle).
+        Image(
+            painterResource(R.mipmap.ic_launcher_background),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(160.dp)
+                .graphicsLayer {
+                    val s = (0.7f + 0.3f * appear.value) * (1f - 0.2f * lift.value)
+                    alpha = appear.value.coerceIn(0f, 1f)
+                    scaleX = s
+                    scaleY = s
+                    translationY = -LIFT.toPx() * lift.value
+                }
+                .clip(CircleShape),
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(top = 150.dp).graphicsLayer {
+                alpha = name.value
+                translationY = (1f - name.value) * 16.dp.toPx()
+            },
+        ) {
+            Text(
+                tr("Дневен тапет"),
+                color = Color.White,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                tr("Нов тапет всеки ден"),
+                color = Color(0xFFD8C3B4),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
+
+/** How far the logo rises to make room for the name. */
+private val LIFT = 56.dp
