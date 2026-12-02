@@ -558,9 +558,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (phase.ordinal > _splash.value.ordinal) _splash.value = phase
     }
 
-    /** At every opening: new pictures from the sources, a few swipes after the current one. */
+    /**
+     * At an opening: new pictures from the sources, a few swipes after the current one. At most
+     * every [FRESH_GAP_MS] – opening the app many times in a row does not download again and again.
+     */
     private fun addFreshPictures() {
         if (!settings.value.onboarded) return
+        val prefs = getApplication<Application>().getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("fresh_at", 0L) < FRESH_GAP_MS) return
+        prefs.edit().putLong("fresh_at", now).apply()
         graph.appScope.launch { runCatching { engine.addFresh(forBrowsing = onlineView()) } }
     }
 
@@ -1101,6 +1108,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         /** "Пауза за изкуство" after this many pictures browsed. */
         private const val ART_EVERY = 30
+
+        /** New pictures at an opening at most this often. */
+        private const val FRESH_GAP_MS = 3 * 3_600_000L
 
         /** Back in the app after at least this long counts as a new opening (the entrance plays). */
         private const val OPEN_GAP_MS = 20_000L

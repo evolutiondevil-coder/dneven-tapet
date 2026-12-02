@@ -115,6 +115,23 @@ class PanoramaWallpaperService : WallpaperService() {
         private var tiltX = 0f
         private var tiltY = 0f
 
+        /** The phone lies still: the sensor is asked rarely (it is the costly part of the tilt). */
+        private var calm = false
+        private var lastMoveAt = 0L
+
+        /** At most one drawing per screen frame, however many sensor events come in. */
+        private var drawPending = false
+        private val drawFrame = android.view.Choreographer.FrameCallback {
+            drawPending = false
+            draw()
+        }
+
+        private fun requestDraw() {
+            if (drawPending) return
+            drawPending = true
+            android.view.Choreographer.getInstance().postFrameCallback(drawFrame)
+        }
+
         /** Evening dimming follows the clock while the home screen is visible. */
         private val clockTick = object : Runnable {
             override fun run() {
@@ -210,6 +227,8 @@ class PanoramaWallpaperService : WallpaperService() {
             scope.cancel()
             if (listening) sensors?.unregisterListener(this)
             listening = false
+            if (drawPending) android.view.Choreographer.getInstance().removeFrameCallback(drawFrame)
+            drawPending = false
             handler.removeCallbacksAndMessages(null)
             loader.shutdownNow()
             bitmap = null
@@ -325,14 +344,29 @@ class PanoramaWallpaperService : WallpaperService() {
             val want = visible && settings.tilt && gravity != null
             if (want && !listening) {
                 baseSet = false
+                calm = false
+                lastMoveAt = SystemClock.uptimeMillis()
                 listening = sensors?.registerListener(this, gravity, SensorManager.SENSOR_DELAY_GAME) == true
                 Stats.tiltListening = listening
             } else if (!want && listening) {
                 sensors?.unregisterListener(this)
                 listening = false
+                Stats.tiltListening = false
                 tiltX = 0f
                 tiltY = 0f
             }
+        }
+
+        /** Fast (about 50 a second) while the phone moves, slow (about 5) while it lies still. */
+        private fun setSensorRate(fast: Boolean) {
+            if (!listening || calm == !fast) return
+            sensors?.unregisterListener(this)
+            calm = !fast
+            listening = sensors?.registerListener(
+                this,
+                gravity,
+                if (fast) SensorManager.SENSOR_DELAY_GAME else SensorManager.SENSOR_DELAY_NORMAL,
+            ) == true
         }
 
         override fun onSensorChanged(event: SensorEvent) {
@@ -350,11 +384,17 @@ class PanoramaWallpaperService : WallpaperService() {
             val ty = (-(gy - baseY) / TILT_RANGE).coerceIn(-1f, 1f)
             val nx = tiltX + (tx - tiltX) * 0.25f
             val ny = tiltY + (ty - tiltY) * 0.25f
-            if (abs(nx - tiltX) > 0.002f || abs(ny - tiltY) > 0.002f) {
+            val now = SystemClock.uptimeMillis()
+            // Tiny changes are the sensor's own noise on a still phone: not worth drawing again.
+            if (abs(nx - tiltX) > TILT_STEP || abs(ny - tiltY) > TILT_STEP) {
                 tiltX = nx
                 tiltY = ny
                 Stats.tiltEvents++
-                draw()
+                lastMoveAt = now
+                setSensorRate(fast = true)
+                requestDraw()
+            } else if (!calm && now - lastMoveAt > CALM_AFTER_MS) {
+                setSensorRate(fast = false)
             }
         }
 
@@ -525,6 +565,10 @@ class PanoramaWallpaperService : WallpaperService() {
         private const val FALLBACK_SCREENS = 3
         /** Tilt (m/s² of gravity) that moves the picture to the edge of its margin. */
         private const val TILT_RANGE = 2.5f
+        /** Smaller tilt changes than this are not drawn (sensor noise). */
+        private const val TILT_STEP = 0.004f
+        /** Still this long: the sensor is asked rarely until the phone moves again. */
+        private const val CALM_AFTER_MS = 3_000L
         /** How long the old picture takes to fade into the new one. */
         private const val FADE_MS = 450f
         /** Screen off again within this time: no new picture (e.g. a quick look at the time). */

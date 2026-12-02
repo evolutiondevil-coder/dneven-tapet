@@ -21,7 +21,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Keeps the automatic change reliable without a permanent notification:
  *  1. an exact alarm (allowed while idle) wakes the app at the planned time;
- *  2. an hourly WorkManager check catches anything missed (phone off, alarm dropped);
+ *  2. a WorkManager check every few hours catches anything missed (phone off, alarm dropped) –
+ *     not hourly: each check wakes the phone, and the alarm does the real work;
  *  3. boot, app update, time change, opening the app, the widget and the tile also check;
  *  4. a change that is due but has no prepared picture waits for the network and then happens.
  */
@@ -54,10 +55,14 @@ class Scheduler(private val context: Context, private val engine: WallpaperEngin
         } else {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
         }
+        // UPDATE: phones that still have the old hourly check get the new one.
         work.enqueueUniquePeriodicWork(
             WATCHDOG,
-            ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<WatchdogWorker>(1, TimeUnit.HOURS).build(),
+            ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<WatchdogWorker>(WATCHDOG_HOURS, TimeUnit.HOURS, 1, TimeUnit.HOURS)
+                // A low battery is left in peace; the alarm and opening the app still change on time.
+                .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
+                .build(),
         )
     }
 
@@ -69,6 +74,8 @@ class Scheduler(private val context: Context, private val engine: WallpaperEngin
                 Constraints.Builder()
                     .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
                     .setRequiresStorageNotLow(true)
+                    // Downloading new pictures waits while the battery is low (there are prepared ones).
+                    .setRequiresBatteryNotLow(true)
                     .build(),
             )
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 2, TimeUnit.MINUTES)
@@ -111,6 +118,8 @@ class Scheduler(private val context: Context, private val engine: WallpaperEngin
 
     companion object {
         const val WATCHDOG = "watchdog"
+        /** How often the safety check runs (it was every hour). */
+        const val WATCHDOG_HOURS = 4L
         const val REFILL = "refill"
         const val CATCH_UP = "catch-up"
     }
