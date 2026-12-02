@@ -1,11 +1,11 @@
-## What's new in v1.8.3
+## What's new in v1.8.4
 
-- **A new way the app opens:** the round logo rests on colour – one time the logo's own colours blurred, the next time its sunset – and “breathes” for a moment.
-- **Smoothly into the picture:** the colour slowly turns into today's wallpaper while the logo flies to its place at the top left. The greeting shows over the picture and the buttons rise as the logo lands.
-- **No black screen:** even Android's first screen is a warm colour from the logo.
+- **The logo lands exactly in its place:** at start it flies straight into the bar at the top left and becomes the logo there – no jump and never two logos at once.
+- **The bar stays still:** while the logo flies, the bar only fades in, so it is ready when the logo arrives.
+- **The colourful background looks the same on every phone:** the blurred logo colours can no longer turn black.
 
-## In v1.8.2
+## In v1.8.3
 
-- New versions download at start, and every opening brings new pictures.
+- A new way the app opens: the logo on colour that slowly turns into the picture.
 
 **Install:** on the phone tap the file `DnevenTapet-….apk` below (under “Assets”) and open it.
