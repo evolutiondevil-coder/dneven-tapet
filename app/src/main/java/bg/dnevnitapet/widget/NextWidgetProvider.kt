@@ -59,7 +59,7 @@ class NextWidgetProvider : AppWidgetProvider() {
                 if (message != null) {
                     withContext(Dispatchers.Main) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
                 }
-                graph.scheduler.enqueueRefill()
+                graph.scheduler.enqueueRefill(userAsked = true)
                 graph.scheduler.reschedule()
             } finally {
                 updateAll(context, busy = false)

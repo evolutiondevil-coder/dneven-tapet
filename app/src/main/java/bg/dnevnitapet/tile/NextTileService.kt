@@ -28,7 +28,7 @@ class NextTileService : TileService() {
         render(busy = true)
         graph.appScope.launch {
             val result = graph.engine.next(Trigger.MANUAL)
-            graph.scheduler.enqueueRefill()
+            graph.scheduler.enqueueRefill(userAsked = true)
             graph.scheduler.reschedule()
             withContext(Dispatchers.Main) {
                 render(busy = false)

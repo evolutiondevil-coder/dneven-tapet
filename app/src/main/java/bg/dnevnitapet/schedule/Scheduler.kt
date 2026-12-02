@@ -66,21 +66,28 @@ class Scheduler(private val context: Context, private val engine: WallpaperEngin
         )
     }
 
-    /** Prepares pictures in the background as soon as an allowed network is available. */
-    fun enqueueRefill(replace: Boolean = false) {
+    /**
+     * Prepares pictures in the background as soon as an allowed network is available.
+     * @param userAsked something the user did (a button, the widget, the tile): it runs at once.
+     * Otherwise it is the app's own refill, which waits while the battery is low (there are
+     * prepared pictures, and the change itself does not need a download).
+     */
+    fun enqueueRefill(replace: Boolean = false, userAsked: Boolean = false) {
         val wifiOnly = engine.settings.value.wifiOnly
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+            .setRequiresStorageNotLow(true)
+            .setRequiresBatteryNotLow(!userAsked)
+            .build()
         val request = OneTimeWorkRequestBuilder<RefillWorker>()
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
-                    .setRequiresStorageNotLow(true)
-                    // Downloading new pictures waits while the battery is low (there are prepared ones).
-                    .setRequiresBatteryNotLow(true)
-                    .build(),
-            )
+            .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 2, TimeUnit.MINUTES)
             .build()
-        work.enqueueUniqueWork(REFILL, if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
+        work.enqueueUniqueWork(
+            if (userAsked) REFILL_NOW else REFILL,
+            if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+            request,
+        )
     }
 
     /** Runs the checks of [runIfDue] soon, outside of a broadcast receiver. */
@@ -121,6 +128,8 @@ class Scheduler(private val context: Context, private val engine: WallpaperEngin
         /** How often the safety check runs (it was every hour). */
         const val WATCHDOG_HOURS = 4L
         const val REFILL = "refill"
+        /** A refill the user asked for (no battery condition); the engine never downloads twice at once. */
+        const val REFILL_NOW = "refill-now"
         const val CATCH_UP = "catch-up"
     }
 }

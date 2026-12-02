@@ -756,7 +756,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     report(r)
                 }
-                scheduler.enqueueRefill()
+                scheduler.enqueueRefill(userAsked = true)
                 scheduler.reschedule()
             } finally {
                 _busy.value = false
@@ -771,7 +771,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _busy.value = true
             try {
                 report(engine.next(Trigger.MANUAL))
-                scheduler.enqueueRefill()
+                scheduler.enqueueRefill(userAsked = true)
                 scheduler.reschedule()
             } finally {
                 _busy.value = false
@@ -815,7 +815,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val r = engine.block(key)
                 _messages.emit(UiMessage(tr("Тази снимка няма да се показва повече"), tr("Отмени")) { unblock(key) })
                 if (r != null && r !is ChangeResult.Changed) report(r)
-                scheduler.enqueueRefill()
+                scheduler.enqueueRefill(userAsked = true)
             } finally {
                 _busy.value = false
             }
@@ -845,7 +845,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 before.enabledCategories != after.enabledCategories ||
                 before.unsplashKey != after.unsplashKey || before.pexelsKey != after.pexelsKey
             ) {
-                scheduler.enqueueRefill(replace = true)
+                scheduler.enqueueRefill(replace = true, userAsked = true)
             }
             scheduler.reschedule()
         }
@@ -897,7 +897,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } finally {
             _busy.value = false
         }
-        scheduler.enqueueRefill(replace = true)
+        scheduler.enqueueRefill(replace = true, userAsked = true)
     }
 
     /** Switches the panorama on or off (wider pictures are prepared first). */
@@ -915,14 +915,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun prepareNow() {
-        scheduler.enqueueRefill(replace = true)
+        scheduler.enqueueRefill(replace = true, userAsked = true)
         say(tr("Подготвям нови снимки на заден план"))
     }
 
     fun clearQueue() {
         viewModelScope.launch {
             engine.clearQueue()
-            scheduler.enqueueRefill(replace = true)
+            scheduler.enqueueRefill(replace = true, userAsked = true)
             say(tr("Готовите снимки са изтрити – ще изтегля нови"))
         }
     }

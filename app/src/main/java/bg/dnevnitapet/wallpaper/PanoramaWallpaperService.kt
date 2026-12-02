@@ -92,7 +92,7 @@ class PanoramaWallpaperService : WallpaperService() {
                 if (trigger == Trigger.UNLOCK) Stats.unlockChanges++ else Stats.doubleTaps++
             }
             // A double tap used a prepared picture: get the next one ready (Wi-Fi rules apply).
-            if (trigger == Trigger.DOUBLE_TAP) runCatching { graph.scheduler.enqueueRefill() }
+            if (trigger == Trigger.DOUBLE_TAP) runCatching { graph.scheduler.enqueueRefill(userAsked = true) }
         }
     }
 
