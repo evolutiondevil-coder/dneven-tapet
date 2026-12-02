@@ -48,7 +48,12 @@ import kotlinx.coroutines.launch
  * logo shrinks and flies to its place in the bar at the top. About 2.5 seconds.
  */
 @Composable
-fun SplashLogo(sunset: Boolean, onPhase: (MainViewModel.SplashPhase) -> Unit) {
+fun SplashLogo(
+    sunset: Boolean,
+    anchor: () -> androidx.compose.ui.geometry.Rect?,
+    onPhase: (MainViewModel.SplashPhase) -> Unit,
+    onFinished: () -> Unit,
+) {
     // Android 12+ has shown the round logo already: start from exactly that; older phones fade it in.
     val systemSplash = Build.VERSION.SDK_INT >= 31
     val appear = remember { Animatable(if (systemSplash) 1f else 0f) }
@@ -59,13 +64,19 @@ fun SplashLogo(sunset: Boolean, onPhase: (MainViewModel.SplashPhase) -> Unit) {
         launch { appear.animateTo(1f, tween(350)) }
         breathe.animateTo(1f, tween(900, easing = EaseInOutSine))
         onPhase(MainViewModel.SplashPhase.REVEAL)
+        // The bar fades in while the logo is still on its way, so it is all there when the logo lands.
         launch {
-            delay(1050)
+            delay(780)
             onPhase(MainViewModel.SplashPhase.LANDED)
         }
         fly.animateTo(1f, tween(1300, easing = CubicBezierEasing(0.5f, 0f, 0.2f, 1f)))
-        gone.animateTo(1f, tween(200))
+        // No bar to land in (e.g. the first start): the logo fades away where it is.
+        if (anchor() == null) gone.animateTo(1f, tween(250))
+        // Landed: the bar shows its own logo at exactly this place. Both stay for a moment, one on
+        // top of the other, so the change cannot blink.
         onPhase(MainViewModel.SplashPhase.DONE)
+        delay(160)
+        onFinished()
     }
 
     BoxWithConstraints(
@@ -105,16 +116,18 @@ fun SplashLogo(sunset: Boolean, onPhase: (MainViewModel.SplashPhase) -> Unit) {
                 .graphicsLayer {
                     val f = fly.value
                     val b = breathe.value
-                    val size = start.toPx() + (end.toPx() - start.toPx()) * f
+                    // Where it lands: the bar's logo as measured on the screen (or the usual place).
+                    val target = anchor()
+                    val endSize = target?.width ?: end.toPx()
+                    val endX = target?.center?.x ?: 30.dp.toPx()
+                    val endY = target?.center?.y ?: (statusTop.toPx() + 28.dp.toPx())
+                    val size = start.toPx() + (endSize - start.toPx()) * f
                     val s = size / start.toPx() * (0.75f + 0.25f * appear.value) * (1f + 0.04f * b * (1f - f))
                     scaleX = s
                     scaleY = s
-                    // Centre of the logo in the bar: 10 + 4 + 16 dp from the left, status bar + 28 dp from the top.
-                    val targetX = 30.dp.toPx() - maxWidth.toPx() / 2f
-                    val targetY = statusTop.toPx() + 28.dp.toPx() - maxHeight.toPx() / 2f
-                    translationX = targetX * f
-                    translationY = targetY * f
-                    alpha = appear.value * (1f - gone.value)
+                    translationX = (endX - maxWidth.toPx() / 2f) * f
+                    translationY = (endY - maxHeight.toPx() / 2f) * f
+                    alpha = appear.value * (1f - gone.value) * (if (target == null) 1f - 0.6f * f else 1f)
                 }
                 .shadow(((1f - fly.value) * 16f).dp, CircleShape)
                 .clip(CircleShape)

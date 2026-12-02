@@ -104,6 +104,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -185,6 +187,10 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
     val entering = vm.entrance.value != null
     val pictureScale = remember { Animatable(if (entering) ENTRANCE_ZOOM else 1f) }
     val controlsIn = remember { Animatable(if (entering) 0f else 1f) }
+    // A cold start: the logo flies into the bar, so the bar must stand still (no rising) until it lands.
+    var riseControls by remember { mutableStateOf(vm.splash.value == MainViewModel.SplashPhase.DONE) }
+    val splashPhase by vm.splash.collectAsStateWithLifecycle()
+    LaunchedEffect(splashPhase) { if (splashPhase == MainViewModel.SplashPhase.DONE) riseControls = true }
     val phraseAlpha = remember { Animatable(0f) }
     var phrase by remember { mutableStateOf("") }
     LaunchedEffect(entrance?.id) {
@@ -230,6 +236,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                 }
             }
         } finally {
+            riseControls = true
             // Interrupted or done: everything in its normal place.
             withContext(NonCancellable) {
                 pictureScale.snapTo(1f)
@@ -348,7 +355,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     alpha = controlsIn.value
-                    translationY = (1f - controlsIn.value) * 28.dp.toPx()
+                    translationY = if (riseControls) (1f - controlsIn.value) * 28.dp.toPx() else 0f
                 },
             ) {
                 // Light scrims only behind the text: most of the picture stays clear (they do not block swipes or taps).
@@ -381,7 +388,12 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                                 painterResource(R.mipmap.ic_launcher_background),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(32.dp).clip(CircleShape),
+                                modifier = Modifier.size(32.dp)
+                                    // Where the start-up logo lands: its exact place and size on the screen.
+                                    .onGloballyPositioned { vm.setLogoAnchor(it.boundsInRoot()) }
+                                    // Hidden while the flying logo is on its way; it shows in the same frame it lands.
+                                    .graphicsLayer { alpha = if (splashPhase == MainViewModel.SplashPhase.DONE) 1f else 0f }
+                                    .clip(CircleShape),
                             )
                             Spacer(Modifier.width(7.dp))
                             // The name on two lines, the second centred under the first.

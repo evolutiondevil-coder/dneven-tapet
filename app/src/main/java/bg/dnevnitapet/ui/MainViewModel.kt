@@ -546,6 +546,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         n % 2 == 1
     }
 
+    /** The exact place of the logo in the bar (screen pixels), measured by the main screen: the start-up logo lands there. */
+    private val _logoAnchor = MutableStateFlow<androidx.compose.ui.geometry.Rect?>(null)
+    val logoAnchor: StateFlow<androidx.compose.ui.geometry.Rect?> = _logoAnchor.asStateFlow()
+
+    fun setLogoAnchor(r: androidx.compose.ui.geometry.Rect) {
+        if (r.width > 0f && _logoAnchor.value != r) _logoAnchor.value = r
+    }
+
     fun splashPhase(phase: SplashPhase) {
         if (phase.ordinal > _splash.value.ordinal) _splash.value = phase
     }

@@ -256,7 +256,8 @@ adb shell am force-stop bg.dnevnitapet
 adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
 sleep 0.3; echo "== 18a-splash-logo"; adb exec-out screencap -p > "$OUT/18a-splash-05.png"
 sleep 0.9; echo "== 18b-splash-flying"; adb exec-out screencap -p > "$OUT/18b-splash-10.png"
-sleep 0.6; echo "== 18c-splash-landing"; adb exec-out screencap -p > "$OUT/18c-splash-16.png"
+sleep 0.4; echo "== 18c-splash-landing"; adb exec-out screencap -p > "$OUT/18c-splash-16.png"
+sleep 0.4; echo "== 18c2-splash-landed"; adb exec-out screencap -p > "$OUT/18c2-splash-landed.png"
 # The next start takes the other background.
 adb shell am force-stop bg.dnevnitapet
 adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
