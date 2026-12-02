@@ -1,5 +1,8 @@
 package bg.dnevnitapet.ui
 
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.animateColorAsState
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -376,12 +379,14 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     // The logo: a tap opens "Днес" / "Моят дневник".
+                    val logoPress = remember { MutableInteractionSource() }
                     Surface(
                         onClick = { showToday = !showToday },
                         shape = RoundedCornerShape(50),
                         color = GlassColor,
                         border = if (showToday) BorderStroke(2.dp, SelectedOrange) else null,
-                        modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = tr("Днес") },
+                        interactionSource = logoPress,
+                        modifier = Modifier.weight(1f, fill = false).pressScale(logoPress, 0.94f).semantics { contentDescription = tr("Днес") },
                     ) {
                         Row(Modifier.padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Image(
@@ -487,11 +492,26 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                                 modifier = Modifier.weight(1f),
                             )
                             val isFavorite = st.isFavorite(shown.key)
+                            // Liking a picture: the heart pops up and settles with a little bounce.
+                            val heart = remember(shown.key) { Animatable(1f) }
+                            var wasFavorite by remember(shown.key) { mutableStateOf(isFavorite) }
+                            LaunchedEffect(shown.key, isFavorite) {
+                                if (isFavorite && !wasFavorite) {
+                                    heart.snapTo(0.55f)
+                                    heart.animateTo(1f, spring(dampingRatio = 0.32f, stiffness = 420f))
+                                }
+                                wasFavorite = isFavorite
+                            }
+                            val heartTint by animateColorAsState(if (isFavorite) Color(0xFFFF8A95) else Color.White, tween(250), label = "heart")
                             IconButton(onClick = { vm.toggleFavorite(shown.key) }) {
                                 Icon(
                                     if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                                     contentDescription = if (isFavorite) tr("Махни от любими") else tr("Добави в любими"),
-                                    tint = if (isFavorite) Color(0xFFFF8A95) else Color.White,
+                                    tint = heartTint,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = heart.value
+                                        scaleY = heart.value
+                                    },
                                 )
                             }
                             Box {
@@ -658,8 +678,19 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
         }
         AnimatedVisibility(
             visible = showToday && !immersive,
-            enter = fadeIn() + androidx.compose.animation.slideInVertically { -it / 6 },
-            exit = fadeOut(),
+            // The card grows out of the logo (top left) and folds back into it.
+            enter = fadeIn(tween(220, easing = EmphasizedDecelerate)) +
+                androidx.compose.animation.scaleIn(
+                    tween(380, easing = EmphasizedDecelerate),
+                    initialScale = 0.85f,
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.08f, 0f),
+                ),
+            exit = fadeOut(tween(160, easing = EmphasizedAccelerate)) +
+                androidx.compose.animation.scaleOut(
+                    tween(200, easing = EmphasizedAccelerate),
+                    targetScale = 0.9f,
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.08f, 0f),
+                ),
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 10.dp, end = 10.dp, top = 60.dp),
         ) {
             val dayFact by vm.dayFact.collectAsStateWithLifecycle()
@@ -834,9 +865,9 @@ private fun HoldChip(held: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        // On hold = switched on, so orange like everything chosen in the app.
-        color = if (held) SelectedOrange else GlassColor,
-        contentColor = if (held) OnSelectedOrange else Color.White,
+        // On hold = switched on, so orange like everything chosen in the app (the colour glides).
+        color = animateColorAsState(if (held) SelectedOrange else GlassColor, tween(280, easing = Emphasized), label = "hold").value,
+        contentColor = animateColorAsState(if (held) OnSelectedOrange else Color.White, tween(280, easing = Emphasized), label = "holdText").value,
         border = if (held) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -875,8 +906,8 @@ private fun SwitchPart(text: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = if (selected) SelectedOrange else Color.Transparent,
-        contentColor = if (selected) OnSelectedOrange else Color.White,
+        color = animateColorAsState(if (selected) SelectedOrange else Color.Transparent, tween(260, easing = Emphasized), label = "part").value,
+        contentColor = animateColorAsState(if (selected) OnSelectedOrange else Color.White, tween(260, easing = Emphasized), label = "partText").value,
         modifier = Modifier.semantics { this.selected = selected },
     ) {
         Text(
@@ -901,7 +932,14 @@ private val GlassColor = Color(0xFF16110D).copy(alpha = 0.45f)
 /** A button of the top bar: its icon in a dark see-through circle. */
 @Composable
 private fun GlassButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = GlassColor, modifier = Modifier.size(40.dp).semantics { contentDescription = description }) {
+    val press = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = GlassColor,
+        interactionSource = press,
+        modifier = Modifier.size(40.dp).pressScale(press, 0.88f).semantics { contentDescription = description },
+    ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
         }

@@ -2,13 +2,21 @@ package bg.dnevnitapet.ui
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.ExperimentalTransitionApi
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,7 +27,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,6 +38,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 enum class Screen { HOME, HISTORY, FAVORITES, SETTINGS, CROP, MY_PHOTOS, ARCHIVE }
 
+/** How long moving between screens takes. */
+private const val NAV_MS = 420
+
+@OptIn(ExperimentalAnimationApi::class, ExperimentalTransitionApi::class)
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
 
@@ -44,43 +55,61 @@ class MainActivity : ComponentActivity() {
                 var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
                 // The crop editor returns to the screen it was opened from.
                 var cropFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
-                // Android's "predictive back": while the back gesture is held, the screen shrinks
-                // towards the edge, showing that letting go goes back.
-                var backProgress by remember { mutableFloatStateOf(0f) }
-                var backFromLeft by remember { mutableStateOf(true) }
+                // The screens as one transition that can also follow a finger: Android's
+                // "predictive back" shows the screen you go back to underneath while you swipe.
+                val nav = remember { SeekableTransitionState(screen) }
+                val navScope = rememberCoroutineScope()
+                LaunchedEffect(screen) { if (nav.currentState != screen || nav.targetState != screen) nav.animateTo(screen) }
                 PredictiveBackHandler(enabled = screen != Screen.HOME) { events ->
+                    val from = screen
+                    val to = if (from == Screen.CROP) cropFrom else Screen.HOME
                     try {
-                        events.collect { e ->
-                            backFromLeft = e.swipeEdge == BackEventCompat.EDGE_LEFT
-                            backProgress = e.progress
-                        }
-                        screen = if (screen == Screen.CROP) cropFrom else Screen.HOME
-                    } finally {
-                        backProgress = 0f
+                        events.collect { e -> nav.seekTo(e.progress.coerceIn(0f, 1f), targetState = to) }
+                        // Let go: finish the way back from where the finger left it.
+                        screen = to
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        // Changed one's mind: the screen glides back into place.
+                        navScope.launch { nav.animateTo(from) }
+                        throw e
                     }
                 }
-                AnimatedContent(
-                    targetState = screen,
+                val transition = rememberTransition(nav, label = "screens")
+                transition.AnimatedContent(
                     transitionSpec = {
-                        // Deeper screens come in from the right; going back they leave to the right.
                         val back = targetState == Screen.HOME || initialState == Screen.CROP
-                        val enter = slideInHorizontally(tween(340, easing = EaseOutCubic)) { w -> if (back) -w / 6 else w / 4 } +
-                            fadeIn(tween(240, delayMillis = 40))
-                        val exit = slideOutHorizontally(tween(340, easing = EaseOutCubic)) { w -> if (back) w / 4 else -w / 6 } +
-                            fadeOut(tween(200))
-                        (enter togetherWith exit).apply { targetContentZIndex = if (back) -1f else 1f }
+                        (if (back) {
+                            // Going back: the screen shrinks and slides towards the edge, the one
+                            // behind it comes forward from a little further back.
+                            (
+                                slideInHorizontally(tween(NAV_MS, easing = Emphasized)) { w -> -w / 10 } +
+                                    fadeIn(tween(NAV_MS / 2, easing = EmphasizedDecelerate))
+                                ) togetherWith (
+                                scaleOut(tween(NAV_MS, easing = Emphasized), targetScale = 0.9f) +
+                                    slideOutHorizontally(tween(NAV_MS, easing = Emphasized)) { w -> w / 6 } +
+                                    fadeOut(tween(NAV_MS / 2, delayMillis = NAV_MS / 2, easing = EmphasizedAccelerate))
+                                ) using SizeTransform(clip = false)
+                        } else {
+                            // Going deeper: the new screen glides in from the right as the old one
+                            // steps aside (Material's shared axis).
+                            (
+                                slideInHorizontally(tween(NAV_MS, easing = EmphasizedDecelerate)) { w -> w / 8 } +
+                                    fadeIn(tween(NAV_MS * 2 / 3, delayMillis = 40, easing = EmphasizedDecelerate))
+                                ) togetherWith (
+                                slideOutHorizontally(tween(NAV_MS, easing = EmphasizedDecelerate)) { w -> -w / 14 } +
+                                    fadeOut(tween(NAV_MS / 3, easing = EmphasizedAccelerate))
+                                ) using SizeTransform(clip = false)
+                        }).apply { targetContentZIndex = if (back) -1f else 1f }
                     },
-                    label = "screens",
+                    contentKey = { it },
                 ) { shown ->
-                    val p = if (shown == screen) backProgress else 0f
+                    // A screen on its way out gets round corners, like a card being put away.
+                    val corner by this.transition.animateDp(label = "corner") { state ->
+                        if (state == androidx.compose.animation.EnterExitState.PostExit) 32.dp else 0.dp
+                    }
                     Box(
                         Modifier.fillMaxSize().graphicsLayer {
-                            if (p > 0f) {
-                                val scale = 1f - 0.08f * p
-                                scaleX = scale
-                                scaleY = scale
-                                translationX = (if (backFromLeft) 1f else -1f) * 24.dp.toPx() * p
-                                shape = RoundedCornerShape(28.dp * p)
+                            if (corner > 0.dp) {
+                                shape = RoundedCornerShape(corner)
                                 clip = true
                             }
                         },

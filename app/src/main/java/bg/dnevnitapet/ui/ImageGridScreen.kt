@@ -106,7 +106,10 @@ fun ImageGridScreen(vm: MainViewModel, favorites: Boolean, onBack: () -> Unit, o
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(items, key = { it.key + it.shownAt }) { image ->
-                    Thumbnail(image, StoryText.title(image.candidate, translations.entries), isCurrent = image.key == st.current?.key, isFavorite = st.isFavorite(image.key)) { selected = image }
+                    // Pictures fade in, and the others glide into place when one is removed.
+                    Box(Modifier.animateItem(), propagateMinConstraints = true) {
+                        Thumbnail(image, StoryText.title(image.candidate, translations.entries), isCurrent = image.key == st.current?.key, isFavorite = st.isFavorite(image.key)) { selected = image }
+                    }
                 }
             }
         }

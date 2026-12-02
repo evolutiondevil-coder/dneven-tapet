@@ -290,7 +290,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                         tr("Докосни два пъти празно място – идва следващата снимка"), s.doubleTapNext,
                         note = tr("По избор"),
                     ) { v -> vm.setLiveOption({ it.copy(doubleTapNext = v) }, askLive) }
-                    if (s.changeOnUnlock || s.doubleTapNext) {
+                    Reveal(s.changeOnUnlock || s.doubleTapNext) {
                         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (s.target == WallpaperTarget.LOCK) {
                                 Hint(tr("Работи, когато тапетът е и на началния екран – в „Къде да се слага“ избери „Начален екран“ или „И двата“."))
@@ -317,7 +317,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                     ToggleRow(Icons.Outlined.Panorama, Tint.PURPLE, tr("Панорама"), tr("Снимката продължава между екраните"), s.panorama, first = true) { v ->
                         vm.setPanorama(v, askLive)
                     }
-                    if (s.panorama) {
+                    Reveal(s.panorama) {
                         ChipLine {
                             listOf(1.5f to tr("1,5 екрана"), 2f to tr("2 екрана"), 3f to tr("3 екрана")).forEach { (w, label) ->
                                 ChoiceChip(selected = s.panoramaScreens == w, enabled = !busy, onClick = { update { it.copy(panoramaScreens = w) } }, label = { Text(label) })
@@ -331,7 +331,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                         Icons.Outlined.Visibility, Tint.PURPLE, tr("По-четливи икони"),
                         tr("Леко затъмнен тапет, за да се виждат иконите"), s.readableIcons != ReadableMode.OFF,
                     ) { v -> vm.setLiveOption({ it.copy(readableIcons = if (v) ReadableMode.DIM else ReadableMode.OFF) }, askLive) }
-                    if (s.readableIcons != ReadableMode.OFF) {
+                    Reveal(s.readableIcons != ReadableMode.OFF) {
                         ChipLine {
                             ChoiceChip(selected = s.readableIcons == ReadableMode.DIM, onClick = { update { it.copy(readableIcons = ReadableMode.DIM) } }, label = { Text(tr("Затъмни")) })
                             ChoiceChip(selected = s.readableIcons == ReadableMode.DIM_BLUR, onClick = { update { it.copy(readableIcons = ReadableMode.DIM_BLUR) } }, label = { Text(tr("Затъмни и размажи")) })
@@ -340,7 +340,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                     ToggleRow(Icons.Outlined.DarkMode, Tint.PURPLE, tr("Вечер по-тъмно"), tr("От 19:30 до 07:00, за да не блести"), s.eveningDim) { v ->
                         vm.setLiveOption({ it.copy(eveningDim = v) }, askLive)
                     }
-                    if (s.panorama || s.tilt || s.readableIcons != ReadableMode.OFF || s.eveningDim) {
+                    Reveal(s.panorama || s.tilt || s.readableIcons != ReadableMode.OFF || s.eveningDim) {
                         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp)) {
                             if (s.target == WallpaperTarget.LOCK) {
                                 Hint(tr("Ефектите са за началния екран – в „Къде да се слага“ избери „Начален екран“ или „И двата“."))
@@ -425,7 +425,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                 }
                 Sheet.FREQUENCY -> {
                     RadioRow(tr("Веднъж дневно"), s.frequency == FrequencyMode.DAILY) { update { it.copy(frequency = FrequencyMode.DAILY) } }
-                    if (s.frequency == FrequencyMode.DAILY) {
+                    Reveal(s.frequency == FrequencyMode.DAILY) {
                         Row(Modifier.padding(start = 48.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("В "), style = MaterialTheme.typography.bodyLarge)
                             OutlinedButton(onClick = { showTime = true }) { Text(Format.minuteOfDay(s.dailyMinuteOfDay)) }
@@ -440,7 +440,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                         }
                     }
                     RadioRow(tr("На всеки няколко часа"), s.frequency == FrequencyMode.INTERVAL) { update { it.copy(frequency = FrequencyMode.INTERVAL) } }
-                    if (s.frequency == FrequencyMode.INTERVAL) {
+                    Reveal(s.frequency == FrequencyMode.INTERVAL) {
                         @OptIn(ExperimentalLayoutApi::class)
                         FlowRow(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(1, 2, 3, 6, 12).forEach { h ->
@@ -454,14 +454,14 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                     RadioRow(tr("Начален екран"), s.target == WallpaperTarget.HOME) { update { it.copy(target = WallpaperTarget.HOME) } }
                     RadioRow(tr("Заключен екран"), s.target == WallpaperTarget.LOCK) { update { it.copy(target = WallpaperTarget.LOCK) } }
                     RadioRow(tr("И двата"), s.target == WallpaperTarget.BOTH) { update { it.copy(target = WallpaperTarget.BOTH) } }
-                    if (s.target == WallpaperTarget.BOTH) {
+                    Reveal(s.target == WallpaperTarget.BOTH) {
                         SwitchRow(
                             tr("Различни снимки на двата екрана"),
                             tr("При всяка смяна заключеният екран получава друга снимка"),
                             s.lockDifferent,
                         ) { v -> update { it.copy(lockDifferent = v) } }
                     }
-                    if (s.target != WallpaperTarget.HOME) {
+                    Reveal(s.target != WallpaperTarget.HOME) {
                         Hint(tr("Ако телефонът ти сам сменя заключения екран (напр. „Динамичен заключен екран“ на Samsung или „Карусел“ на Xiaomi), той ще бъде заменен от тази снимка."))
                     }
                 }
@@ -975,7 +975,7 @@ private fun RulesSheetContent(vm: MainViewModel, s: Settings, update: ((Settings
                 Icons.Outlined.Schedule, Tint.BLUE, tr("Снимки според часа"), tr("Сутрин едни, вечер други"),
                 s.timeRules, first = true, note = tr("По избор"),
             ) { v -> update { it.copy(timeRules = v) } }
-            if (s.timeRules) {
+            Reveal(s.timeRules) {
                 bg.dnevnitapet.wallpaper.PictureRules.DayPart.entries.forEach { part ->
                     DayPartRow(part, bg.dnevnitapet.wallpaper.PictureRules.categoryFor(s, part)) { c ->
                         update {
@@ -1002,7 +1002,7 @@ private fun RulesSheetContent(vm: MainViewModel, s: Settings, update: ((Settings
                 Icons.Outlined.Thermostat, Tint.BLUE, tr("Според времето навън"), tr("Дъжд – уютни снимки, слънце – ярки, сняг – зимни"),
                 s.weatherRules, note = tr("По избор · ползва интернет и твоя град"),
             ) { v -> update { it.copy(weatherRules = v) } }
-            if (s.weatherRules) {
+            Reveal(s.weatherRules) {
                 var city by remember { mutableStateOf(s.weatherCity) }
                 var now by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(s.weatherCity) {

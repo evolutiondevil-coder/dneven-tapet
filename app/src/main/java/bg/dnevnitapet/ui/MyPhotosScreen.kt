@@ -165,7 +165,7 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
             }
             items(st.myPhotos, key = { it.key }) { photo ->
                 val blocked = photo.key in st.blocked
-                Box(Modifier.clickable { selected = photo }) {
+                Box(Modifier.animateItem().clickable { selected = photo }) {
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current).data(File(photo.file)).size(320, 700).crossfade(true).build(),
                         contentDescription = photo.candidate.description.ifBlank { photo.candidate.title },

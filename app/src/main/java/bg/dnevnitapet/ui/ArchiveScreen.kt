@@ -262,8 +262,11 @@ fun ArchiveScreen(vm: MainViewModel, onBack: () -> Unit) {
 
             if (tab == 0) {
                 items(web.results, key = { "web:" + it.candidate.key }) { w ->
-                    ArchiveTile(w.thumbUrl, StoryText.title(w.candidate, translations.entries)) {
-                        open = ArchiveEntry(w.candidate, addedAt = 0)
+                    // New results fade in as they arrive.
+                    Box(Modifier.animateItem(), propagateMinConstraints = true) {
+                        ArchiveTile(w.thumbUrl, StoryText.title(w.candidate, translations.entries)) {
+                            open = ArchiveEntry(w.candidate, addedAt = 0)
+                        }
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -307,7 +310,9 @@ fun ArchiveScreen(vm: MainViewModel, onBack: () -> Unit) {
                     }
                 }
                 items(found, key = { it.candidate.key }) { e ->
-                    ArchiveTile(File(e.thumb), StoryText.title(e.candidate, translations.entries)) { open = e }
+                    Box(Modifier.animateItem(), propagateMinConstraints = true) {
+                        ArchiveTile(File(e.thumb), StoryText.title(e.candidate, translations.entries)) { open = e }
+                    }
                 }
             }
         }

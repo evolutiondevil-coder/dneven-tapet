@@ -36,6 +36,8 @@ class App : Application(), coil.ImageLoaderFactory {
                 }
                 .build()
         }
+        // Every picture fades in softly when it has loaded (instead of popping in).
+        .crossfade(220)
         .build()
 
     lateinit var graph: AppGraph
