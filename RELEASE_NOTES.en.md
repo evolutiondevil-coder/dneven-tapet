@@ -1,11 +1,12 @@
-## What's new in v1.8.4
+## What's new in v1.8.5
 
-- **The logo lands exactly in its place:** at start it flies straight into the bar at the top left and becomes the logo there – no jump and never two logos at once.
-- **The bar stays still:** while the logo flies, the bar only fades in, so it is ready when the logo arrives.
-- **The colourful background looks the same on every phone:** the blurred logo colours can no longer turn black.
+- **Fewer phone wake-ups:** the safety check for a missed change runs every 4 hours instead of every hour, and the widget no longer wakes the app for nothing. The change still comes right on time.
+- **“Motion when tilting” saves battery:** on a still phone the wallpaper is no longer redrawn for the sensor's jitter, and the sensor slows down until you pick the phone up.
+- **Background downloads wait while the battery is low;** what you ask for downloads at once.
+- **New pictures at an opening** at most once every 3 hours, not at every opening.
 
-## In v1.8.3
+## In v1.8.4
 
-- A new way the app opens: the logo on colour that slowly turns into the picture.
+- The logo at start lands exactly in its place in the bar.
 
 **Install:** on the phone tap the file `DnevenTapet-….apk` below (under “Assets”) and open it.
