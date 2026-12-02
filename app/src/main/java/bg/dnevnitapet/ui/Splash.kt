@@ -22,13 +22,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -136,27 +133,18 @@ fun SplashLogo(
     }
 }
 
-/** The logo's own colours, blurred over the whole screen (a gradient of them on Android before 12). */
+/**
+ * The logo's own colours, blurred over the whole screen. A ready-made picture (made from the logo),
+ * so it looks the same on every phone – a live blur can draw black on some graphics chips.
+ */
 @Composable
 private fun LogoHaze() {
-    if (Build.VERSION.SDK_INT >= 31) {
-        Image(
-            painterResource(R.mipmap.ic_launcher_background),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.35f) }),
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = 1.3f
-                scaleY = 1.3f
-            }.blur(56.dp),
-        )
-    } else {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color(0xFFF59A62), Color(0xFFFFC56E), Color(0xFFF7956C), Color(0xFFE58C8F), Color(0xFF5F8EC4))),
-            ),
-        )
-    }
+    Image(
+        painterResource(R.drawable.splash_haze),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 /** The sunset of the logo: a lavender sky, pink, and a golden sun in the middle. */

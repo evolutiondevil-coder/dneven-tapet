@@ -252,17 +252,16 @@ if has_text "Следваща"; then echo "OK: a tap ends the opening greeting";
 # The logo animation as people see it: animations on for one cold start, three moments of it.
 adb shell settings put global animator_duration_scale 1
 adb shell am force-stop bg.dnevnitapet
-# (-W: the first frame of the app is drawn, i.e. the system's own splash is over.)
-adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
-sleep 0.3; echo "== 18a-splash-logo"; adb exec-out screencap -p > "$OUT/18a-splash-05.png"
-sleep 0.9; echo "== 18b-splash-flying"; adb exec-out screencap -p > "$OUT/18b-splash-10.png"
-sleep 0.4; echo "== 18c-splash-landing"; adb exec-out screencap -p > "$OUT/18c-splash-16.png"
-sleep 0.4; echo "== 18c2-splash-landed"; adb exec-out screencap -p > "$OUT/18c2-splash-landed.png"
-# The next start takes the other background.
-adb shell am force-stop bg.dnevnitapet
-adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
-sleep 0.3; echo "== 18d-splash-other"; adb exec-out screencap -p > "$OUT/18d-splash-other.png"
-sleep 1.5; echo "== 18e-splash-other-later"; adb exec-out screencap -p > "$OUT/18e-splash-other-later.png"
+# (-W: the first frame of the app is drawn, i.e. the system's own splash is over.) Two starts,
+# one with each background, six frames each, as fast as the emulator can take them.
+for start in 1 2; do
+  adb shell am force-stop bg.dnevnitapet
+  adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
+  for f in 1 2 3 4 5 6; do
+    echo "== 18-splash-$start-$f"; adb exec-out screencap -p > "$OUT/18-splash-$start-$f.png"
+  done
+  sleep 2
+done
 sleep 3
 adb shell settings put global animator_duration_scale 0
 
