@@ -6,42 +6,45 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.ExperimentalTransitionApi
-import androidx.compose.animation.core.SeekableTransitionState
-import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.rememberTransition
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 enum class Screen { HOME, HISTORY, FAVORITES, SETTINGS, CROP, MY_PHOTOS, ARCHIVE }
 
-/** How long moving between screens takes. */
-private const val NAV_MS = 420
+/** Opening a screen over the main one, and closing it (closing is quicker: it should feel light). */
+private const val OPEN_MS = 360
+private const val CLOSE_MS = 260
 
-@OptIn(ExperimentalAnimationApi::class, ExperimentalTransitionApi::class)
+/** How far the back gesture moves the screen (share of the width) before it is let go. */
+private const val DRAG_SHARE = 0.4f
+
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
 
@@ -55,89 +58,114 @@ class MainActivity : ComponentActivity() {
                 var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
                 // The crop editor returns to the screen it was opened from.
                 var cropFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
-                // The screens as one transition that can also follow a finger: Android's
-                // "predictive back" shows the screen you go back to underneath while you swipe.
-                val nav = remember { SeekableTransitionState(screen) }
+                // The main screen always stays ready underneath; the other screens slide in over
+                // it from the right and slide away again. Going back therefore never has to build
+                // the main screen first: it is simply uncovered, smoothly.
+                var overlay by remember { mutableStateOf(screen.takeIf { it != Screen.HOME }) }
+                // 0 = the screen on top is in place, 1 = it is off to the right.
+                val away = remember { Animatable(if (screen == Screen.HOME) 1f else 0f) }
                 val navScope = rememberCoroutineScope()
-                LaunchedEffect(screen) { if (nav.currentState != screen || nav.targetState != screen) nav.animateTo(screen) }
+                LaunchedEffect(screen) {
+                    if (screen == Screen.HOME) {
+                        if (overlay != null) {
+                            away.animateTo(1f, tween(CLOSE_MS, easing = FastOutSlowInEasing))
+                            overlay = null
+                        }
+                    } else {
+                        val opening = overlay == null || away.value > 0.99f
+                        overlay = screen
+                        if (opening) {
+                            away.snapTo(1f)
+                            away.animateTo(0f, tween(OPEN_MS, easing = EmphasizedDecelerate))
+                        } else if (away.value > 0f) {
+                            away.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
+                        }
+                    }
+                }
+                // The back gesture: the screen follows the finger to the right, the main screen
+                // shows underneath. Letting go closes it; changing one's mind slides it back.
                 PredictiveBackHandler(enabled = screen != Screen.HOME) { events ->
-                    val from = screen
-                    val to = if (from == Screen.CROP) cropFrom else Screen.HOME
-                    try {
-                        events.collect { e -> nav.seekTo(e.progress.coerceIn(0f, 1f), targetState = to) }
-                        // Let go: finish the way back from where the finger left it.
+                    val to = if (screen == Screen.CROP) cropFrom else Screen.HOME
+                    if (to != Screen.HOME) {
+                        events.collect { }
                         screen = to
+                        return@PredictiveBackHandler
+                    }
+                    try {
+                        events.collect { e -> away.snapTo(e.progress.coerceIn(0f, 1f) * DRAG_SHARE) }
+                        screen = Screen.HOME
                     } catch (e: kotlinx.coroutines.CancellationException) {
-                        // Changed one's mind: the screen glides back into place.
-                        navScope.launch { nav.animateTo(from) }
+                        navScope.launch { away.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) }
                         throw e
                     }
                 }
-                val transition = rememberTransition(nav, label = "screens")
-                transition.AnimatedContent(
-                    transitionSpec = {
-                        val back = targetState == Screen.HOME || initialState == Screen.CROP
-                        (if (back) {
-                            // Going back: the screen shrinks and slides towards the edge, the one
-                            // behind it comes forward from a little further back.
-                            (
-                                slideInHorizontally(tween(NAV_MS, easing = Emphasized)) { w -> -w / 10 } +
-                                    fadeIn(tween(NAV_MS / 2, easing = EmphasizedDecelerate))
-                                ) togetherWith (
-                                scaleOut(tween(NAV_MS, easing = Emphasized), targetScale = 0.9f) +
-                                    slideOutHorizontally(tween(NAV_MS, easing = Emphasized)) { w -> w / 6 } +
-                                    fadeOut(tween(NAV_MS / 2, delayMillis = NAV_MS / 2, easing = EmphasizedAccelerate))
-                                ) using SizeTransform(clip = false)
-                        } else {
-                            // Going deeper: the new screen glides in from the right as the old one
-                            // steps aside (Material's shared axis).
-                            (
-                                slideInHorizontally(tween(NAV_MS, easing = EmphasizedDecelerate)) { w -> w / 8 } +
-                                    fadeIn(tween(NAV_MS * 2 / 3, delayMillis = 40, easing = EmphasizedDecelerate))
-                                ) togetherWith (
-                                slideOutHorizontally(tween(NAV_MS, easing = EmphasizedDecelerate)) { w -> -w / 14 } +
-                                    fadeOut(tween(NAV_MS / 3, easing = EmphasizedAccelerate))
-                                ) using SizeTransform(clip = false)
-                        }).apply { targetContentZIndex = if (back) -1f else 1f }
-                    },
-                    contentKey = { it },
-                ) { shown ->
-                    // A screen on its way out gets round corners, like a card being put away.
-                    val corner by this.transition.animateDp(label = "corner") { state ->
-                        if (state == androidx.compose.animation.EnterExitState.PostExit) 32.dp else 0.dp
-                    }
+                // Fully covered: the main screen is not drawn and not read out (saves work, and
+                // the screen readers and tests see only the screen on top).
+                val covered by remember { derivedStateOf { overlay != null && away.value < 0.001f } }
+                Box(Modifier.fillMaxSize()) {
                     Box(
-                        Modifier.fillMaxSize().graphicsLayer {
-                            if (corner > 0.dp) {
-                                shape = RoundedCornerShape(corner)
-                                clip = true
+                        Modifier.fillMaxSize()
+                            .graphicsLayer {
+                                if (overlay != null) {
+                                    // A little parallax: the main screen moves back slightly while covered.
+                                    translationX = -size.width * 0.08f * (1f - away.value)
+                                    alpha = if (covered) 0f else 1f
+                                }
                             }
-                        },
+                            .then(if (covered) Modifier.clearAndSetSemantics { } else Modifier),
                     ) {
-                        when (shown) {
-                            Screen.HOME -> HomeScreen(vm, onNavigate = {
-                                if (it == Screen.CROP) cropFrom = Screen.HOME
-                                screen = it
-                            })
-                            Screen.MY_PHOTOS -> MyPhotosScreen(
-                                vm,
-                                onBack = { screen = Screen.HOME },
-                                onOpenCrop = {
-                                    cropFrom = Screen.MY_PHOTOS
-                                    screen = Screen.CROP
+                        HomeScreen(vm, onNavigate = {
+                            if (it == Screen.CROP) cropFrom = Screen.HOME
+                            screen = it
+                        })
+                    }
+                    val top = overlay
+                    if (top != null) {
+                        // A soft shade over the main screen gives depth while the screen slides.
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.32f * (1f - away.value) }.background(Color.Black))
+                        Box(
+                            Modifier.fillMaxSize().graphicsLayer {
+                                translationX = size.width * away.value
+                                val r = (away.value * 6f).coerceAtMost(1f) * 28.dp.toPx()
+                                if (r > 0f) {
+                                    shape = RoundedCornerShape(r)
+                                    clip = true
+                                }
+                            },
+                        ) {
+                            // Between two screens on top (Settings → My photos, History → crop): a quick cross-fade.
+                            AnimatedContent(
+                                targetState = top,
+                                transitionSpec = {
+                                    (fadeIn(tween(220, delayMillis = 50, easing = EmphasizedDecelerate)) + scaleIn(tween(260, easing = EmphasizedDecelerate), initialScale = 0.97f)) togetherWith
+                                        fadeOut(tween(110, easing = EmphasizedAccelerate))
                                 },
-                            )
-                            Screen.HISTORY -> ImageGridScreen(vm, favorites = false, onBack = { screen = Screen.HOME }, onOpenCrop = {
-                                cropFrom = Screen.HISTORY
-                                screen = Screen.CROP
-                            })
-                            Screen.FAVORITES -> ImageGridScreen(vm, favorites = true, onBack = { screen = Screen.HOME }, onOpenCrop = {
-                                cropFrom = Screen.FAVORITES
-                                screen = Screen.CROP
-                            })
-                            Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.HOME }, onOpenMyPhotos = { screen = Screen.MY_PHOTOS })
-                            Screen.CROP -> CropScreen(vm, onClose = { screen = cropFrom })
-                            Screen.ARCHIVE -> ArchiveScreen(vm, onBack = { screen = Screen.HOME })
+                                contentKey = { it },
+                                label = "on top",
+                            ) { shown ->
+                                when (shown) {
+                                    Screen.HOME -> Unit
+                                    Screen.MY_PHOTOS -> MyPhotosScreen(
+                                        vm,
+                                        onBack = { screen = Screen.HOME },
+                                        onOpenCrop = {
+                                            cropFrom = Screen.MY_PHOTOS
+                                            screen = Screen.CROP
+                                        },
+                                    )
+                                    Screen.HISTORY -> ImageGridScreen(vm, favorites = false, onBack = { screen = Screen.HOME }, onOpenCrop = {
+                                        cropFrom = Screen.HISTORY
+                                        screen = Screen.CROP
+                                    })
+                                    Screen.FAVORITES -> ImageGridScreen(vm, favorites = true, onBack = { screen = Screen.HOME }, onOpenCrop = {
+                                        cropFrom = Screen.FAVORITES
+                                        screen = Screen.CROP
+                                    })
+                                    Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.HOME }, onOpenMyPhotos = { screen = Screen.MY_PHOTOS })
+                                    Screen.CROP -> CropScreen(vm, onClose = { screen = cropFrom })
+                                    Screen.ARCHIVE -> ArchiveScreen(vm, onBack = { screen = Screen.HOME })
+                                }
+                            }
                         }
                     }
                 }
