@@ -138,6 +138,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- work schedule
 
+    /** The schedule's opening animation runs once per start of the app. */
+    var workIntroShown = false
+
     /** "Работен график". */
     val workPlan: StateFlow<bg.dnevnitapet.work.WorkPlan> = graph.work.state
 

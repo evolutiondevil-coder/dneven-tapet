@@ -9,5 +9,5 @@
     <string name="panorama_label">Дневен тапет – панорама</string>
     <string name="panorama_description">Днешната снимка, по-широка от екрана: плъзга се заедно с началните екрани</string>
     <string name="shortcut_work_short">График</string>
-    <string name="shortcut_work_long">Работен график</string>
+    <string name="shortcut_work_long">Работно време</string>
 </resources>

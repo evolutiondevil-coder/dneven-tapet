@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 7: no adaptive icons; a round badge with the same calendar. -->
+<!-- Android 7: no adaptive icons; a round white badge with the emblem. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="oval">
-            <gradient android:angle="315" android:centerColor="#FFFF7A59" android:endColor="#FF8E6BD6" android:startColor="#FFFFA726" />
+            <solid android:color="#FFFFFFFF" />
         </shape>
     </item>
-    <item android:drawable="@drawable/ic_work_glyph" />
+    <item android:drawable="@drawable/ic_work_fg" />
 </layer-list>

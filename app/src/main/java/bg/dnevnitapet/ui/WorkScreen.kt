@@ -216,6 +216,8 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
     var openDay by remember { mutableStateOf<LocalDate?>(null) }
     // After the schedule is made: a wave of colour spreads from the tapped day.
     var wave by remember { mutableStateOf<Pair<LocalDate, Long>?>(null) }
+    // The logo's opening animation (once per start of the app); the days cascade in after it.
+    var intro by remember { mutableStateOf(!vm.workIntroShown) }
 
     // A year back (to look up past shifts) to the end of next year; the same range whatever the schedule.
     val first = remember { YearMonth.from(today).minusMonths(12) }
@@ -228,7 +230,13 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(tr("Работен график")) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        WorkEmblem(34.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(tr("Работно време"))
+                    }
+                },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Назад")) } },
                 actions = {
                     if (plan.active) {
@@ -269,6 +277,7 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
                             WeekdayRow()
                             HorizontalPager(state = pager, verticalAlignment = Alignment.Top) { page ->
                                 MonthGrid(
+                                    ready = !intro,
                                     plan = picking ?: plan,
                                     ym = first.plusMonths(page.toLong()),
                                     today = today,
@@ -325,6 +334,13 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
     }
 
+    if (intro) {
+        WorkIntro(onDone = {
+            intro = false
+            vm.workIntroShown = true
+        })
+    }
+
     if (setup) {
         PlanSheet(
             current = plan,
@@ -357,7 +373,7 @@ private fun pinShortcut(context: Context) {
     val intent = Intent(context, MainActivity::class.java).setAction(ACTION_OPEN_WORK)
     val info = ShortcutInfoCompat.Builder(context, "work")
         .setShortLabel(tr("График"))
-        .setLongLabel(tr("Работен график"))
+        .setLongLabel(tr("Работно време"))
         .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_work))
         .setIntent(intent)
         .build()
@@ -368,9 +384,7 @@ private fun pinShortcut(context: Context) {
 private fun IntroCard(onStart: () -> Unit) {
     Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.primaryContainer) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(64.dp).clip(CircleShape).background(SelectedOrange), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = OnSelectedOrange, modifier = Modifier.size(32.dp))
-            }
+            WorkEmblem(88.dp, elevation = 6.dp)
             Text(tr("Направи своя работен график"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Text(
                 tr("Избери вида – 2/2, понеделник–петък или друг – и докосни първия работен ден. Графикът се попълва сам до края на следващата година."),
@@ -460,6 +474,7 @@ private fun WeekdayRow() {
 /** The month: six weeks of days that cascade in when shown, and a wave of colour after the schedule is made. */
 @Composable
 private fun MonthGrid(
+    ready: Boolean,
     plan: WorkPlan,
     ym: YearMonth,
     today: LocalDate,
@@ -470,7 +485,7 @@ private fun MonthGrid(
     val firstDay = ym.atDay(1)
     val offset = firstDay.dayOfWeek.value - 1
     val reveal = remember(ym) { Animatable(0f) }
-    LaunchedEffect(ym) { reveal.animateTo(1f, tween(700, easing = EmphasizedDecelerate)) }
+    LaunchedEffect(ym, ready) { if (ready) reveal.animateTo(1f, tween(700, easing = EmphasizedDecelerate)) }
     val waveAnim = remember { Animatable(1f) }
     LaunchedEffect(wave) {
         if (wave != null) {
@@ -735,7 +750,7 @@ private fun PlanSheet(
             }
             item { Text(tr("Часове"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp)) }
             if (weekdays) {
-                item { TimeRow(tr("Работно време"), draft.workFrom, draft.workTo) { timeOf = "work" } }
+                item { TimeRow(tr("Работни часове"), draft.workFrom, draft.workTo) { timeOf = "work" } }
             } else {
                 if (cycle?.contains(Shift.DAY) == true) item { TimeRow(tr("Дневна смяна"), draft.dayFrom, draft.dayTo) { timeOf = "day" } }
                 if (cycle?.contains(Shift.NIGHT) == true) item { TimeRow(tr("Нощна смяна"), draft.nightFrom, draft.nightTo) { timeOf = "night" } }

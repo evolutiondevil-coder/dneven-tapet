@@ -616,7 +616,7 @@
  "Свой цикъл": "Your own cycle",
  "Подреди дните сам": "Arrange the days yourself",
  "Часове": "Hours",
- "Работно време": "Working hours",
+ "Работно време": "Work schedule",
  "Почивам на празници": "Off on holidays",
  "На смени обикновено се работи и по празниците. Избери в кои дни не се работи.": "Shift work usually goes on over the holidays. Choose the days that are off.",
  "1 януари – Нова година": "1 January – New Year",
@@ -654,5 +654,8 @@
  "Бъдни вечер": "Christmas Eve",
  "Коледа": "Christmas",
  "Велики петък": "Good Friday",
- "Велика събота": "Holy Saturday"
+ "Велика събота": "Holy Saturday",
+ "Работни часове": "Working hours",
+ "РАБОТНО ВРЕМЕ": "WORKING HOURS",
+ "ГРАФИК": "SCHEDULE"
 }

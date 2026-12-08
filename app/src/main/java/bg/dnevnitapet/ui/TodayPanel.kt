@@ -167,16 +167,14 @@ private fun TodayPage(info: TodayInfo, onStory: () -> Unit, onWork: () -> Unit) 
 private fun WorkRow(lines: Pair<String, String>, onWork: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BoxColor)
-            .clickable(onClickLabel = tr("Работен график"), onClick = onWork)
+            .clickable(onClickLabel = tr("Работно време"), onClick = onWork)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(SelectedOrange), contentAlignment = Alignment.Center) {
-            Icon(androidx.compose.material.icons.Icons.Outlined.CalendarMonth, contentDescription = null, tint = OnSelectedOrange, modifier = Modifier.size(24.dp))
-        }
+        WorkEmblem(44.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(tr("Работен график"), style = MaterialTheme.typography.labelMedium, color = Muted)
+            Text(tr("Работно време"), style = MaterialTheme.typography.labelMedium, color = Muted)
             Text(lines.first, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(lines.second, style = MaterialTheme.typography.labelMedium, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

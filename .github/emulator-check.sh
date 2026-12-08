@@ -251,7 +251,8 @@ if has_text "Следваща"; then echo "OK: a tap ends the opening greeting";
 
 # "Работен график": opened like its shortcut does; a 2/2 schedule made by tapping the first work day.
 adb shell am start -n bg.dnevnitapet/.ui.MainActivity -a bg.dnevnitapet.OPEN_WORK > /dev/null
-shot 19a-work-empty 5
+shot 19a0-work-intro 1
+shot 19a-work-empty 4
 tap "Започни" && shot 19b-work-setup 3
 tap "Избери първия работен ден" && shot 19c-work-pick 2
 tap "15" && shot 19d-work-made 4
@@ -263,7 +264,7 @@ sleep 1
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 tap "Днес" && shot 19g-today-with-work 3
-if has_text "Работен график"; then echo "OK: the Today card shows the work schedule"; else echo "FAIL: no work schedule on the Today card"; fi | tee -a "$OUT/summary.txt"
+if has_text "Работно време"; then echo "OK: the Today card shows the work schedule"; else echo "FAIL: no work schedule on the Today card"; fi | tee -a "$OUT/summary.txt"
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 
