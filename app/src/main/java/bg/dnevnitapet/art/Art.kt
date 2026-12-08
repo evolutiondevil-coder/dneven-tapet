@@ -186,6 +186,8 @@ data class ArtState(
     val cont: String? = null,
     /** The famous paintings were fetched (they come first). */
     val famousDone: Boolean = false,
+    /** Paintings whose picture Wikimedia does not give (a few giant files): never offered again. */
+    val broken: List<String> = emptyList(),
 )
 
 /** "Пауза за изкуство": famous paintings, each shown once, a few fetched at a time. */
@@ -201,7 +203,11 @@ class ArtCollection(context: Context, private val http: Http) {
             val famous = runCatching {
                 CommonsArtParser.famous.chunked(25).flatMap { CommonsArtParser.parse(http.getText(CommonsArtParser.titlesUrl(it))).first }
             }.getOrNull()
-            if (famous != null) st = store.update { s -> s.copy(pool = famous.shuffled() + s.pool.filter { p -> famous.none { it.id == p.id } }, famousDone = true) }
+            if (famous != null) {
+                st = store.update { s ->
+                    s.copy(pool = famous.shuffled().filter { it.id !in s.broken } + s.pool.filter { p -> famous.none { it.id == p.id } }, famousDone = true)
+                }
+            }
         }
         while (st.pool.count { it.id !in st.shown } < 3 && tries < 4) {
             tries++
@@ -213,7 +219,7 @@ class ArtCollection(context: Context, private val http: Http) {
                     // This category has nothing usable: the next one.
                     fetched.isEmpty() && s.cont == null -> s.copy(category = (s.category + 1) % CommonsArtParser.categories.size)
                     // At the end of the list it starts again.
-                    else -> s.copy(pool = (s.pool + fetched.filter { it.id !in known }).takeLast(150), cont = cont)
+                    else -> s.copy(pool = (s.pool + fetched.filter { it.id !in known && it.id !in s.broken }).takeLast(150), cont = cont)
                 }
             }
         }
@@ -223,5 +229,31 @@ class ArtCollection(context: Context, private val http: Http) {
 
     suspend fun markShown(id: String) {
         store.update { it.copy(shown = (it.shown + id).distinct().takeLast(400)) }
+    }
+
+    suspend fun markBroken(id: String) {
+        store.update { s -> s.copy(pool = s.pool.filter { it.id != id }, broken = (s.broken + id).distinct().takeLast(200)) }
+    }
+
+    /**
+     * The next painting whose picture really comes. [load] fetches it: true when it came, false when
+     * Wikimedia refuses the file (it is left out for good and the next one is tried, up to four),
+     * null when the internet is not there (no painting this time, nothing left out).
+     */
+    suspend fun nextWorking(load: suspend (Artwork) -> Boolean?): Artwork? {
+        repeat(4) {
+            val art = next() ?: return null
+            when (load(art)) {
+                true -> return art
+                false -> markBroken(art.id)
+                null -> return null
+            }
+        }
+        return null
+    }
+
+    companion object {
+        /** An answer that means "this file will not come" (not a network problem or a rate limit). */
+        fun refused(code: Int?): Boolean = code != null && code in 400..499 && code != 408 && code != 429
     }
 }

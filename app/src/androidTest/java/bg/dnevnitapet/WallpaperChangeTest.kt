@@ -420,13 +420,26 @@ class WallpaperChangeTest {
         Log.i(TAG, "archive: $added older pictures loaded")
         assertTrue("nothing loaded from the archives", added > 0)
         // A famous painting for "Пауза за изкуство", and it can become the wallpaper.
-        val art = graph.art.next()
-        Log.i(TAG, "art: $art")
-        assertTrue("no painting", art != null)
+        // (Wikimedia cannot make smaller copies of a few giant files: those are skipped for good.)
         val f = java.io.File(context.cacheDir, "art-screen.jpg")
-        val shown = runCatching { graph.http.downloadImage(art!!.imageUrl, f) }
-        Log.i(TAG, "art screen image ${art!!.imageUrl}: ${shown.exceptionOrNull() ?: "${f.length()} bytes"}")
+        var shown: Result<Unit> = Result.success(Unit)
+        val art = graph.art.nextWorking { a ->
+            shown = runCatching { graph.http.downloadImage(a.imageUrl, f) }
+            Log.i(TAG, "art screen image ${a.imageUrl}: ${shown.exceptionOrNull() ?: "${f.length()} bytes"}")
+            when {
+                shown.isSuccess -> true
+                bg.dnevnitapet.art.ArtCollection.refused((shown.exceptionOrNull() as? bg.dnevnitapet.net.HttpStatusException)?.code) -> false
+                else -> null
+            }
+        }
         f.delete()
+        Log.i(TAG, "art: $art")
+        val limitedFirst = (shown.exceptionOrNull() as? bg.dnevnitapet.net.HttpStatusException)?.code == 429
+        if (art == null && limitedFirst) {
+            Log.i(TAG, "SKIP: painting – Wikimedia rate limit on this network")
+            return@runBlocking
+        }
+        assertTrue("no painting", art != null)
         val r = graph.engine.applyCandidate(art!!.candidate(), relaxed = true)
         Log.i(TAG, "art as wallpaper: $r")
         // Wikimedia limits the shared test servers at times ("too many requests"): not the app's fault.

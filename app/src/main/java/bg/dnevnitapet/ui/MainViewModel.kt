@@ -278,7 +278,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun buildArt(): ArtShow? {
-        val raw = runCatching { graph.art.next() }.getOrNull() ?: return null
+        val app = getApplication<Application>()
+        val raw = runCatching {
+            graph.art.nextWorking { art ->
+                // Fetched now into the picture cache: the break opens with the painting already there,
+                // and a file Wikimedia cannot make smaller (a few giant ones) is skipped for good.
+                val request = coil.request.ImageRequest.Builder(app)
+                    .data(art.imageUrl)
+                    .memoryCachePolicy(coil.request.CachePolicy.DISABLED)
+                    .build()
+                when (val r = coil.Coil.imageLoader(app).execute(request)) {
+                    is coil.request.SuccessResult -> true
+                    is coil.request.ErrorResult -> {
+                        val code = (r.throwable as? coil.network.HttpException)?.response?.code
+                        bg.dnevnitapet.util.Diag.i("art ${art.imageUrl}: ${r.throwable}")
+                        if (bg.dnevnitapet.art.ArtCollection.refused(code)) false else null
+                    }
+                }
+            }
+        }.getOrNull() ?: return null
         // Without Wikimedia's machine text ("label QS:…") and with a short date.
         val a = bg.dnevnitapet.art.ArtText.cleaned(raw, bulgarian = bg.dnevnitapet.i18n.I18n.language == bg.dnevnitapet.i18n.AppLanguage.BG)
         // In Bulgarian as far as possible (the language pack comes over Wi-Fi once).
