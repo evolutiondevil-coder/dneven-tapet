@@ -1,14 +1,12 @@
-## What's new in v1.9.0
+## What's new in v1.9.1
 
-- **New section “Work schedule”:** a month-by-month calendar of your shifts. Open it from the “Today” card on the main screen.
-- **The schedule fills itself in:** choose 2/2 by 12 hours, 3/3, day-night or a Monday to Friday week, tap your first working day and it is filled in up to the end of next year.
-- **Official holidays are marked,** with the days off moved when a holiday falls on a weekend. With shift work only 1 January, Christmas and Easter are days off; the other holidays can be added.
-- **Change any day with one tap:** leave, sick leave, a different shift or a short note.
-- **Monthly totals:** shifts, hours, nights and days worked on a holiday.
-- **Your logo** appears in a short opening animation, in the title, on the “Today” card and on its own home-screen icon.
+- **New way to set the hours in “Work schedule”:** the start and end of a shift are on wheels, side by side. Nothing jumps ahead by itself and nothing is saved until you tap “Save”.
+- **The length is shown at once,** e.g. “12 h”, or “until the next day” for a night shift. Quick buttons offer the usual hours.
+- **Correct the hours of a single day:** tap the day in the calendar and use “Change” to set the start or end. Quick buttons offer “1 h less” to “4 h less”.
+- **The month's totals include the corrections,** half hours too. “Back to the scheduled hours” undoes a correction.
 
-## In v1.8.7
+## In v1.9.0
 
-- Smooth going back, no stutter.
+- New “Work schedule” section with your shifts, the holidays and your logo.
 
 **Install:** on the phone tap the file `DnevenTapet-….apk` below (under “Assets”) and open it.
