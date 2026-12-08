@@ -711,7 +711,12 @@ private fun PlanSheet(
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth()) {
+        LazyColumn(
+            Modifier.weight(1f, fill = false),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             item { Text(tr("Какъв е графикът ти?"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp)) }
             items(Choice.entries.size) { i ->
                 val c = Choice.entries[i]
@@ -759,34 +764,37 @@ private fun PlanSheet(
                     SwitchLine(tr("Всички официални празници"), draft.allHolidaysFree) { on -> draft = draft.copy(allHolidaysFree = on) }
                 }
             }
-            item {
-                val samePattern = current.active && ((weekdays && current.kind == PlanKind.WEEKDAYS) || (!weekdays && current.kind == PlanKind.CYCLE && current.cycle == cycle))
-                Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            if (weekdays) {
-                                onWeekdays(draft.copy(kind = PlanKind.WEEKDAYS, cycle = emptyList(), anchor = ""))
-                            } else {
-                                onPickFirstDay(draft.copy(kind = PlanKind.CYCLE, cycle = cycle.orEmpty()))
-                            }
-                        },
-                        enabled = weekdays || (cycle != null && Shift.OFF in cycle && cycle.any { it != Shift.OFF }),
-                        colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) { Text(if (weekdays) tr("Готово") else tr("Избери първия работен ден")) }
-                    if (samePattern) {
-                        // Only hours or holidays changed: the days stay where they are.
-                        OutlinedButton(onClick = { onSaveSame(draft.copy(kind = current.kind, cycle = current.cycle, anchor = current.anchor)) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(tr("Запази, без да местиш дните"))
+        }
+        // The actions stay at the bottom, always in sight.
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp)) {
+            val samePattern = current.active && ((weekdays && current.kind == PlanKind.WEEKDAYS) || (!weekdays && current.kind == PlanKind.CYCLE && current.cycle == cycle))
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (weekdays) {
+                            onWeekdays(draft.copy(kind = PlanKind.WEEKDAYS, cycle = emptyList(), anchor = ""))
+                        } else {
+                            onPickFirstDay(draft.copy(kind = PlanKind.CYCLE, cycle = cycle.orEmpty()))
                         }
+                    },
+                    enabled = weekdays || (cycle != null && Shift.OFF in cycle && cycle.any { it != Shift.OFF }),
+                    colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) { Text(if (weekdays) tr("Готово") else tr("Избери първия работен ден")) }
+                if (samePattern) {
+                    // Only hours or holidays changed: the days stay where they are.
+                    OutlinedButton(onClick = { onSaveSame(draft.copy(kind = current.kind, cycle = current.cycle, anchor = current.anchor)) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(tr("Запази, без да местиш дните"))
                     }
-                    if (current.active) {
-                        TextButton(onClick = { askDelete = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                            Text(tr("Изтрий графика"), color = MaterialTheme.colorScheme.error)
-                        }
+                }
+                if (current.active) {
+                    TextButton(onClick = { askDelete = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text(tr("Изтрий графика"), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
+        }
         }
     }
 
