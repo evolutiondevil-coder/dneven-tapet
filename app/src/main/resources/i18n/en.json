@@ -665,8 +665,9 @@
  "{0} ч по-малко": "{0} h less",
  "Часове за {0}": "Hours for {0}",
  "Денят е бил по-кратък или по-дълъг? Промени началото или края – часовете за месеца се смятат наново.": "Was the day shorter or longer? Change the start or the end – the month's hours are counted again.",
- "Променени часове · по график {0}": "Hours changed · scheduled {0}",
- "Часове по график": "Hours as scheduled",
  "Промени": "Change",
- "Върни часовете по график": "Back to the scheduled hours"
+ "Върни часовете по график": "Back to the scheduled hours",
+ "Часовете са променени": "Hours changed",
+ "По график: {0}": "Scheduled: {0}",
+ "Докосни, за да коригираш часовете": "Tap to correct the hours"
 }

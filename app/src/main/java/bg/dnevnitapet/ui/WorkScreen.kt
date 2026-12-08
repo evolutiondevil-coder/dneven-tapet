@@ -1080,11 +1080,12 @@ private fun DayTimesRow(times: Span, shift: Span?, edited: Boolean, onEdit: () -
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(WorkText.range(times) + " · " + WorkText.length(times.minutes), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (edited && shift != null) tr("Променени часове · по график {0}", WorkText.range(shift)) else tr("Часове по график"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (edited && shift != null) {
+                        Text(tr("Часовете са променени"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(tr("По график: {0}", WorkText.range(shift)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(tr("Докосни, за да коригираш часовете"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 TextButton(onClick = onEdit) { Text(tr("Промени")) }
             }

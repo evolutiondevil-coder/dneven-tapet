@@ -264,7 +264,7 @@ tap "Промени" && shot 19h-day-hours 2
 if has_text "Запази"; then echo "OK: the hours dialog stays open until Запази"; else echo "FAIL: no hours dialog for the day"; fi | tee -a "$OUT/summary.txt"
 tap "2 ч по-малко" && shot 19i-day-hours-less 2
 tap "Запази" && shot 19j-day-hours-saved 2
-if has_text 'Променени часове[^"]*'; then echo "OK: the hours of one day were changed"; else echo "FAIL: the hours of the day did not change"; fi | tee -a "$OUT/summary.txt"
+if has_text "Часовете са променени"; then echo "OK: the hours of one day were changed"; else echo "FAIL: the hours of the day did not change"; fi | tee -a "$OUT/summary.txt"
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 # The shift's hours: turn the start hour by one with a slow drag; the dialog stays as it is.
