@@ -249,6 +249,24 @@ adb shell input tap 540 1000
 shot 16c-greeting-skipped 1
 if has_text "Следваща"; then echo "OK: a tap ends the opening greeting"; else echo "FAIL: tap during the opening greeting"; fi | tee -a "$OUT/summary.txt"
 
+# "Работен график": opened like its shortcut does; a 2/2 schedule made by tapping the first work day.
+adb shell am start -n bg.dnevnitapet/.ui.MainActivity -a bg.dnevnitapet.OPEN_WORK > /dev/null
+shot 19a-work-empty 5
+tap "Започни" && shot 19b-work-setup 3
+tap "Избери първия работен ден" && shot 19c-work-pick 2
+tap "15" && shot 19d-work-made 4
+if has_text "смени"; then echo "OK: the work schedule was made (2/2)"; else echo "FAIL: no work schedule after tapping the first day"; fi | tee -a "$OUT/summary.txt"
+adb shell input swipe 540 1900 540 700 400; shot 19e-work-month 2
+tap "20" && shot 19f-work-day 3
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+tap "Днес" && shot 19g-today-with-work 3
+if has_text "Работен график"; then echo "OK: the Today card shows the work schedule"; else echo "FAIL: no work schedule on the Today card"; fi | tee -a "$OUT/summary.txt"
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+
 # The logo animation as people see it: animations on for one cold start, three moments of it.
 adb shell settings put global animator_duration_scale 1
 adb shell am force-stop bg.dnevnitapet

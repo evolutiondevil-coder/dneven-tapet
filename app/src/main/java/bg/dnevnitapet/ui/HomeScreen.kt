@@ -694,8 +694,9 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = 10.dp, end = 10.dp, top = 60.dp),
         ) {
             val dayFact by vm.dayFact.collectAsStateWithLifecycle()
+            val workPlan by vm.workPlan.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) { vm.loadDayFact() }
-            val today = remember(st, settings, archiveState, translations, resumeTick, dayFact) {
+            val today = remember(st, settings, archiveState, translations, resumeTick, dayFact, workPlan) {
                 val cur = st.current
                 val next = vm.nextPlanned()
                 TodayInfo(
@@ -713,6 +714,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                     topSource = Diary.topSource(st.favorites.map { it.candidate }, archiveState.entries.filter { it.shownAt > 0 }.map { it.candidate }),
                     firstDay = st.firstDay,
                     fact = dayFact,
+                    work = workCardLines(workPlan),
                 )
             }
             TodayPanel(
@@ -727,6 +729,10 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                 onHistory = {
                     showToday = false
                     onNavigate(Screen.HISTORY)
+                },
+                onWork = {
+                    showToday = false
+                    onNavigate(Screen.WORK)
                 },
             )
         }

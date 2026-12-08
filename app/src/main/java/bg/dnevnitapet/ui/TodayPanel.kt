@@ -25,6 +25,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -86,6 +87,8 @@ class TodayInfo(
     val firstDay: String,
     /** "На този ден", or null while it is not there (no network, nothing pleasant that day). */
     val fact: DayFact?,
+    /** "Работен график": today's line and tomorrow's (or an invitation to make one). */
+    val work: Pair<String, String>,
 )
 
 private val CardColor = Color(0xF51F1915)
@@ -106,6 +109,7 @@ fun TodayPanel(
     onStory: () -> Unit,
     onFavorites: () -> Unit,
     onHistory: () -> Unit,
+    onWork: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val pager = rememberPagerState(pageCount = { 2 })
@@ -113,7 +117,7 @@ fun TodayPanel(
         Column(Modifier.padding(vertical = 16.dp)) {
             HorizontalPager(state = pager, verticalAlignment = Alignment.Top) { page ->
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (page == 0) TodayPage(info, onStory) else DiaryPage(info, onFavorites, onHistory)
+                    if (page == 0) TodayPage(info, onStory, onWork) else DiaryPage(info, onFavorites, onHistory)
                 }
             }
             // Which page: two dots, and where the other one is.
@@ -136,7 +140,7 @@ fun TodayPanel(
 }
 
 @Composable
-private fun TodayPage(info: TodayInfo, onStory: () -> Unit) {
+private fun TodayPage(info: TodayInfo, onStory: () -> Unit, onWork: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Image(
             painterResource(R.mipmap.ic_launcher_background),
@@ -150,11 +154,34 @@ private fun TodayPage(info: TodayInfo, onStory: () -> Unit) {
             Text(Greeting.phrase(LocalTime.now().hour), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
     }
+    WorkRow(info.work, onWork)
     AnimatedVisibility(visible = info.fact != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         info.fact?.let { FactBox(it) }
     }
     CurrentWallpaper(info, onStory)
     NextPicture(info)
+}
+
+/** "Работен график": today and tomorrow at work, a tap opens the calendar. */
+@Composable
+private fun WorkRow(lines: Pair<String, String>, onWork: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BoxColor)
+            .clickable(onClickLabel = tr("Работен график"), onClick = onWork)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(SelectedOrange), contentAlignment = Alignment.Center) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.CalendarMonth, contentDescription = null, tint = OnSelectedOrange, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(tr("Работен график"), style = MaterialTheme.typography.labelMedium, color = Muted)
+            Text(lines.first, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(lines.second, style = MaterialTheme.typography.labelMedium, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Muted)
+    }
 }
 
 /** "На този ден": the year, what happened and a link to Wikipedia. */

@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-enum class Screen { HOME, HISTORY, FAVORITES, SETTINGS, CROP, MY_PHOTOS, ARCHIVE }
+enum class Screen { HOME, HISTORY, FAVORITES, SETTINGS, CROP, MY_PHOTOS, ARCHIVE, WORK }
 
 /** Opening a screen over the main one, and closing it (closing is quicker: it should feel light). */
 private const val OPEN_MS = 360
@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The "Работен график" shortcut (long press on the icon, or its own icon on the home screen).
+        if (savedInstanceState == null) openFrom(intent)
         // Screen checks of test builds open the painting screen directly.
         if (bg.dnevnitapet.BuildConfig.DEBUG && intent?.getBooleanExtra("debugArt", false) == true) vm.debugShowArt()
         setContent {
@@ -58,6 +60,14 @@ class MainActivity : ComponentActivity() {
                 var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
                 // The crop editor returns to the screen it was opened from.
                 var cropFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
+                // A screen asked for from outside (the schedule shortcut).
+                val openRequest by vm.openScreen.collectAsStateWithLifecycle()
+                LaunchedEffect(openRequest) {
+                    openRequest?.let {
+                        screen = it
+                        vm.openHandled()
+                    }
+                }
                 // The main screen always stays ready underneath; the other screens slide in over
                 // it from the right and slide away again. Going back therefore never has to build
                 // the main screen first: it is simply uncovered, smoothly.
@@ -164,6 +174,7 @@ class MainActivity : ComponentActivity() {
                                     Screen.SETTINGS -> SettingsScreen(vm, onBack = { screen = Screen.HOME }, onOpenMyPhotos = { screen = Screen.MY_PHOTOS })
                                     Screen.CROP -> CropScreen(vm, onClose = { screen = cropFrom })
                                     Screen.ARCHIVE -> ArchiveScreen(vm, onBack = { screen = Screen.HOME })
+                                    Screen.WORK -> WorkScreen(vm, onBack = { screen = Screen.HOME })
                                 }
                             }
                         }
@@ -197,6 +208,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+
+    private fun openFrom(intent: android.content.Intent?) {
+        if (intent?.action == ACTION_OPEN_WORK) vm.requestOpen(Screen.WORK)
     }
 
     override fun onResume() {

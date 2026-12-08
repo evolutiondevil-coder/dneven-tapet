@@ -136,6 +136,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- art break
 
+    // ---------------------------------------------------------------- work schedule
+
+    /** "Работен график". */
+    val workPlan: StateFlow<bg.dnevnitapet.work.WorkPlan> = graph.work.state
+
+    fun saveWorkPlan(plan: bg.dnevnitapet.work.WorkPlan) {
+        viewModelScope.launch { graph.work.update { plan } }
+    }
+
+    /** A day changed by hand; [mark] null (or the same as the schedule) goes back to the schedule. */
+    fun setWorkDay(date: java.time.LocalDate, mark: bg.dnevnitapet.work.Mark?) {
+        viewModelScope.launch {
+            graph.work.update { p ->
+                val key = date.toString()
+                val planned = bg.dnevnitapet.work.WorkCalendar.planned(p, date).mark
+                if (mark == null || mark == planned) p.copy(overrides = p.overrides - key) else p.copy(overrides = p.overrides + (key to mark))
+            }
+        }
+    }
+
+    fun setWorkNote(date: java.time.LocalDate, note: String) {
+        viewModelScope.launch {
+            graph.work.update { p ->
+                val key = date.toString()
+                val text = note.trim()
+                if (text.isEmpty()) p.copy(notes = p.notes - key) else p.copy(notes = p.notes + (key to text.take(200)))
+            }
+        }
+    }
+
+    /** A screen asked for from outside (the "Работен график" shortcut). */
+    private val _openScreen = MutableStateFlow<Screen?>(null)
+    val openScreen: StateFlow<Screen?> = _openScreen.asStateFlow()
+
+    fun requestOpen(screen: Screen) {
+        _openScreen.value = screen
+    }
+
+    fun openHandled() {
+        _openScreen.value = null
+    }
+
     // ---------------------------------------------------------------- on this day
 
     private val _dayFact = MutableStateFlow<bg.dnevnitapet.story.DayFact?>(null)

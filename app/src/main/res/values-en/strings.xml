@@ -8,4 +8,6 @@
     <string name="widget_favorite">Favourite</string>
     <string name="panorama_label">Daily Wallpaper – panorama</string>
     <string name="panorama_description">Today\'s picture, wider than the screen: it slides with the home screens</string>
+    <string name="shortcut_work_short">Schedule</string>
+    <string name="shortcut_work_long">Work schedule</string>
 </resources>

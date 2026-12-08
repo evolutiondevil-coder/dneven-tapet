@@ -97,6 +97,8 @@ class AppGraph(private val app: Application) {
     val archive = bg.dnevnitapet.archive.Archive(app, http)
     val art = bg.dnevnitapet.art.ArtCollection(app, http)
     val onThisDay = bg.dnevnitapet.story.OnThisDay(app, http)
+    /** "Работен график": the work schedule (kept apart from the wallpapers). */
+    val work = JsonFileStore(File(app.filesDir, "work.json"), bg.dnevnitapet.work.WorkPlan.serializer()) { bg.dnevnitapet.work.WorkPlan() }
     val webSearch = bg.dnevnitapet.archive.WebSearch(http)
     val weather = bg.dnevnitapet.wallpaper.WeatherService(http, places)
 

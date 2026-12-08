@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long press on the app's icon: "Работен график" opens straight away. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_work"
+        android:shortcutId="work"
+        android:shortcutLongLabel="@string/shortcut_work_long"
+        android:shortcutShortLabel="@string/shortcut_work_short">
+        <intent
+            android:action="bg.dnevnitapet.OPEN_WORK"
+            android:targetClass="bg.dnevnitapet.ui.MainActivity"
+            android:targetPackage="bg.dnevnitapet" />
+    </shortcut>
+</shortcuts>
