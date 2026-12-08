@@ -104,4 +104,36 @@ class WorkPlanTest {
         assertEquals(1, s.onHolidays)
         assertFalse(WorkCalendar.day(plan, d("2026-12-25"), today).works)
     }
+
+    @Test
+    fun spans() {
+        assertEquals(12 * 60, Span(7 * 60, 19 * 60).minutes)
+        assertEquals(12 * 60, Span(19 * 60, 7 * 60).minutes)
+        assertTrue(Span(19 * 60, 7 * 60).overnight)
+        assertFalse(Span(7 * 60, 19 * 60).overnight)
+        assertEquals(24 * 60, Span(8 * 60, 8 * 60).minutes)
+        assertEquals(8 * 60 + 30, Span(8 * 60, 16 * 60 + 30).minutes)
+    }
+
+    @Test
+    fun hoursOfOneDay() {
+        val plan = WorkPlan(kind = PlanKind.CYCLE, cycle = Preset.TWO_TWO.cycle!!, anchor = "2026-12-01")
+        assertEquals(Span(7 * 60, 19 * 60), WorkCalendar.day(plan, d("2026-12-01"), today).times)
+        assertNull(WorkCalendar.day(plan, d("2026-12-03"), today).times)
+        // 1 December ended at 16:30: 2,5 hours less in the month.
+        val shorter = plan.copy(dayTimes = mapOf("2026-12-01" to Span(7 * 60, 16 * 60 + 30)))
+        val day = WorkCalendar.day(shorter, d("2026-12-01"), today)
+        assertEquals(Span(7 * 60, 16 * 60 + 30), day.times)
+        assertTrue(day.timesEdited)
+        assertFalse(day.edited)
+        assertEquals(Span(7 * 60, 19 * 60), WorkCalendar.planned(shorter, d("2026-12-01"), today).times)
+        val s = WorkCalendar.month(shorter, 2026, 12, today)
+        assertEquals(180 * 60 - 150, s.minutes)
+        assertEquals(177, s.hours)
+        // Hours kept for a day that is not worked any more count for nothing.
+        val off = shorter.copy(overrides = mapOf("2026-12-01" to Mark.VACATION))
+        assertNull(WorkCalendar.day(off, d("2026-12-01"), today).times)
+        assertEquals(14, WorkCalendar.month(off, 2026, 12, today).shifts)
+        assertEquals(168, WorkCalendar.month(off, 2026, 12, today).hours)
+    }
 }

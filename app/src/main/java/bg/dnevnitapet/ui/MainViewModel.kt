@@ -154,7 +154,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             graph.work.update { p ->
                 val key = date.toString()
                 val planned = bg.dnevnitapet.work.WorkCalendar.planned(p, date).mark
-                if (mark == null || mark == planned) p.copy(overrides = p.overrides - key) else p.copy(overrides = p.overrides + (key to mark))
+                val now = bg.dnevnitapet.work.WorkCalendar.day(p, date).mark
+                val next = if (mark == null || mark == planned) p.copy(overrides = p.overrides - key) else p.copy(overrides = p.overrides + (key to mark))
+                // Another kind of day: the hours changed for the old one no longer fit.
+                if ((mark ?: planned) != now) next.copy(dayTimes = next.dayTimes - key) else next
+            }
+        }
+    }
+
+    /** The hours of one day changed by hand; null (or the shift's own hours) goes back to the schedule. */
+    fun setWorkTimes(date: java.time.LocalDate, span: bg.dnevnitapet.work.Span?) {
+        viewModelScope.launch {
+            graph.work.update { p ->
+                val key = date.toString()
+                val shift = bg.dnevnitapet.work.WorkCalendar.times(p, bg.dnevnitapet.work.WorkCalendar.day(p, date).mark)
+                if (span == null || span == shift) p.copy(dayTimes = p.dayTimes - key) else p.copy(dayTimes = p.dayTimes + (key to span))
             }
         }
     }

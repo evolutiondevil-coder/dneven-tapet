@@ -259,6 +259,37 @@ tap "15" && shot 19d-work-made 4
 if has_text "смени"; then echo "OK: the work schedule was made (2/2)"; else echo "FAIL: no work schedule after tapping the first day"; fi | tee -a "$OUT/summary.txt"
 adb shell input swipe 540 1900 540 700 400; shot 19e-work-month 2
 tap "20" && shot 19f-work-day 3
+# The hours of one day: a shorter shift. The dialog waits for "Запази", nothing moves on by itself.
+tap "Промени" && shot 19h-day-hours 2
+if has_text "Запази"; then echo "OK: the hours dialog stays open until Запази"; else echo "FAIL: no hours dialog for the day"; fi | tee -a "$OUT/summary.txt"
+tap "2 ч по-малко" && shot 19i-day-hours-less 2
+tap "Запази" && shot 19j-day-hours-saved 2
+if has_text 'Променени часове[^"]*'; then echo "OK: the hours of one day were changed"; else echo "FAIL: the hours of the day did not change"; fi | tee -a "$OUT/summary.txt"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+# The shift's hours: turn the start hour by one with a slow drag; the dialog stays as it is.
+tap "Промени графика" && sleep 2
+adb shell input swipe 540 1700 540 900 500
+sleep 1
+tap "Дневна смяна" && shot 19k-shift-hours 2
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
+wb=$(grep -oE 'content-desc="Начало – час"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' /tmp/ui.xml | head -n 1 |
+     sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+if [ -n "$wb" ]; then
+  read -r wx1 wy1 wx2 wy2 <<< "$wb"
+  wx=$(( (wx1 + wx2) / 2 )); wy=$(( (wy1 + wy2) / 2 ))
+  adb shell input swipe $wx $wy $wx $(( wy - (wy2 - wy1) / 5 )) 700
+  shot 19l-shift-hours-turned 2
+  if has_text "Запази"; then echo "OK: turning a wheel keeps the hours dialog open"; else echo "FAIL: the hours dialog closed by itself"; fi | tee -a "$OUT/summary.txt"
+  tap "Запази" && sleep 2
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
+  echo "Shift hours after turning the start hour: $(grep -oE 'text="[0-9]{2}:[0-9]{2} – [0-9]{2}:[0-9]{2}"' /tmp/ui.xml | tr '\n' ' ')" | tee -a "$OUT/summary.txt"
+else
+  echo "FAIL: no hour wheel in the hours dialog" | tee -a "$OUT/summary.txt"
+fi
+# Closed without saving: the schedule stays as it was.
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 adb shell input keyevent KEYCODE_BACK

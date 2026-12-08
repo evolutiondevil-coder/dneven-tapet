@@ -16,6 +16,14 @@ enum class Mark { DAY, NIGHT, WORK, OFF, VACATION, SICK }
 @Serializable
 enum class PlanKind { NONE, CYCLE, WEEKDAYS }
 
+/** From – to, in minutes of the day (over midnight when [to] is earlier than [from]). */
+@Serializable
+data class Span(val from: Int, val to: Int) {
+    /** How long, in minutes: 0 is a whole day (24 hours). */
+    val minutes: Int get() = Math.floorMod(to - from, 24 * 60).let { if (it == 0) 24 * 60 else it }
+    val overnight: Boolean get() = to <= from
+}
+
 /**
  * The user's work schedule: a repeating cycle (2/2 by 12 hours, 3/3, day–night–off…) that starts on
  * [anchor], or Monday to Friday. Hand changes of single days are kept in [overrides]. Nothing is
@@ -42,6 +50,8 @@ data class WorkPlan(
     /** Days changed by hand (ISO date → what the day is). */
     val overrides: Map<String, Mark> = emptyMap(),
     val notes: Map<String, String> = emptyMap(),
+    /** Hours of single days changed by hand (ISO date → from–to), e.g. a shorter shift. */
+    val dayTimes: Map<String, Span> = emptyMap(),
 ) {
     val anchorDate: LocalDate? get() = runCatching { LocalDate.parse(anchor) }.getOrNull()
     val active: Boolean get() = kind == PlanKind.WEEKDAYS || (kind == PlanKind.CYCLE && cycle.isNotEmpty() && anchorDate != null)
@@ -58,6 +68,10 @@ data class DayInfo(
     /** Changed by hand. */
     val edited: Boolean,
     val note: String,
+    /** The hours of a work day (the shift's, or changed for this day), null on a day off. */
+    val times: Span? = null,
+    /** The hours of this day were changed by hand. */
+    val timesEdited: Boolean = false,
 ) {
     val weekend: Boolean get() = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
     val works: Boolean get() = mark == Mark.DAY || mark == Mark.NIGHT || mark == Mark.WORK
@@ -65,12 +79,15 @@ data class DayInfo(
 
 data class MonthStats(
     val shifts: Int,
-    val hours: Int,
+    /** Time at work in minutes (half hours count too). */
+    val minutes: Int,
     val nights: Int,
     val onHolidays: Int,
     val vacation: Int,
     val sick: Int,
-)
+) {
+    val hours: Int get() = minutes / 60
+}
 
 /** Built-in schedules to start from. */
 enum class Preset(val cycle: List<Shift>?) {
@@ -92,6 +109,14 @@ object WorkCalendar {
     }
 
     fun day(plan: WorkPlan, date: LocalDate, today: LocalDate = LocalDate.now()): DayInfo {
+        val d = dayOnly(plan, date, today)
+        if (!d.works) return d
+        val own = plan.dayTimes[date.toString()]
+        return d.copy(times = own ?: times(plan, d.mark), timesEdited = own != null)
+    }
+
+    /** What the day is, without its hours. */
+    private fun dayOnly(plan: WorkPlan, date: LocalDate, today: LocalDate): DayInfo {
         val holiday = Holidays.on(date)
         val key = date.toString()
         val note = plan.notes[key].orEmpty()
@@ -122,22 +147,13 @@ object WorkCalendar {
 
     /** The day as the schedule has it, without hand changes (to show "по график: …"). */
     fun planned(plan: WorkPlan, date: LocalDate, today: LocalDate = LocalDate.now()): DayInfo =
-        day(plan.copy(overrides = plan.overrides - date.toString()), date, today)
+        day(plan.copy(overrides = plan.overrides - date.toString(), dayTimes = plan.dayTimes - date.toString()), date, today)
 
-    fun hours(plan: WorkPlan, mark: Mark?): Int = when (mark) {
-        Mark.DAY -> span(plan.dayFrom, plan.dayTo)
-        Mark.NIGHT -> span(plan.nightFrom, plan.nightTo)
-        Mark.WORK -> span(plan.workFrom, plan.workTo)
-        else -> 0
-    }
-
-    /** Minutes from [from] to [to] in whole hours (over midnight too). */
-    private fun span(from: Int, to: Int): Int = Math.floorMod(to - from, 24 * 60).let { if (it == 0) 24 * 60 else it } / 60
-
-    fun times(plan: WorkPlan, mark: Mark?): Pair<Int, Int>? = when (mark) {
-        Mark.DAY -> plan.dayFrom to plan.dayTo
-        Mark.NIGHT -> plan.nightFrom to plan.nightTo
-        Mark.WORK -> plan.workFrom to plan.workTo
+    /** The hours of a shift as set for the whole schedule. */
+    fun times(plan: WorkPlan, mark: Mark?): Span? = when (mark) {
+        Mark.DAY -> Span(plan.dayFrom, plan.dayTo)
+        Mark.NIGHT -> Span(plan.nightFrom, plan.nightTo)
+        Mark.WORK -> Span(plan.workFrom, plan.workTo)
         else -> null
     }
 
@@ -147,7 +163,7 @@ object WorkCalendar {
         val worked = days.filter { it.works }
         return MonthStats(
             shifts = worked.size,
-            hours = worked.sumOf { hours(plan, it.mark) },
+            minutes = worked.sumOf { it.times?.minutes ?: 0 },
             nights = worked.count { it.mark == Mark.NIGHT },
             onHolidays = worked.count { it.holiday != null && !it.holiday.moved },
             vacation = days.count { it.mark == Mark.VACATION },

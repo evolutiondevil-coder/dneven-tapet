@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -66,15 +69,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -105,6 +105,7 @@ import bg.dnevnitapet.work.Mark
 import bg.dnevnitapet.work.PlanKind
 import bg.dnevnitapet.work.Preset
 import bg.dnevnitapet.work.Shift
+import bg.dnevnitapet.work.Span
 import bg.dnevnitapet.work.WorkCalendar
 import bg.dnevnitapet.work.WorkPlan
 import kotlinx.coroutines.launch
@@ -136,7 +137,23 @@ object WorkText {
 
     fun time(minutes: Int) = "%02d:%02d".format(minutes / 60 % 24, minutes % 60)
 
-    fun hours(plan: WorkPlan, m: Mark?): String? = WorkCalendar.times(plan, m)?.let { (a, b) -> "${time(a)}–${time(b)}" }
+    /** "07:00–19:00". */
+    fun range(s: Span): String = "${time(s.from)}–${time(s.to)}"
+
+    /** "12 ч", "10 ч 30 мин", "45 мин". */
+    fun length(minutes: Int): String {
+        val h = minutes / 60
+        val m = minutes % 60
+        return when {
+            m == 0 -> tr("{0} ч", h)
+            h == 0 -> tr("{0} мин", m)
+            else -> tr("{0} ч {1} мин", h, m)
+        }
+    }
+
+    /** Hours of a month as a number: "180", "172,5" (Bulgarian) or "172.5". */
+    fun hoursNumber(minutes: Int): String =
+        java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols.getInstance(I18n.locale)).format(minutes / 60.0)
 
     fun holiday(h: Holiday): String = if (h.moved) tr("Почивен ден вместо „{0}“", tr(h.name)) else tr(h.name)
 
@@ -151,7 +168,7 @@ object WorkText {
 
     /** "Днес: дневна смяна · 07:00–19:00" / "Днес почиваш – Коледа". */
     fun today(plan: WorkPlan, d: DayInfo): String = when {
-        d.works -> tr("Днес: {0}", mark(d.mark).lowercase(I18n.locale)) + (hours(plan, d.mark)?.let { " · $it" } ?: "")
+        d.works -> tr("Днес: {0}", mark(d.mark).lowercase(I18n.locale)) + (d.times?.let { " · " + range(it) } ?: "")
         d.mark == Mark.VACATION -> tr("Днес си в отпуск")
         d.mark == Mark.SICK -> tr("Днес си в болничен")
         d.holiday != null -> tr("Днес почиваш – {0}", holiday(d.holiday))
@@ -160,7 +177,7 @@ object WorkText {
 
     /** "Утре: дневна смяна" / "Утре почиваш". */
     fun tomorrow(plan: WorkPlan, d: DayInfo): String = when {
-        d.works -> tr("Утре: {0}", mark(d.mark).lowercase(I18n.locale)) + (WorkCalendar.times(plan, d.mark)?.let { " " + tr("от {0}", time(it.first)) } ?: "")
+        d.works -> tr("Утре: {0}", mark(d.mark).lowercase(I18n.locale)) + (d.times?.let { " " + tr("от {0}", time(it.from)) } ?: "")
         d.mark == Mark.VACATION -> tr("Утре си в отпуск")
         d.mark == Mark.SICK -> tr("Утре си в болничен")
         else -> tr("Утре почиваш")
@@ -169,7 +186,7 @@ object WorkText {
     /** "Следваща смяна: петък, 11 декември, 07:00". */
     fun next(plan: WorkPlan, today: LocalDate): String? {
         val n = WorkCalendar.nextWork(plan, today.plusDays(1), today) ?: return null
-        val start = WorkCalendar.times(plan, n.mark)?.first?.let { ", " + time(it) }.orEmpty()
+        val start = n.times?.let { ", " + time(it.from) }.orEmpty()
         val whenText = when (ChronoUnit.DAYS.between(today, n.date)) {
             1L -> tr("утре")
             2L -> tr("вдругиден")
@@ -286,7 +303,7 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
                                     onDay = { d ->
                                         val waiting = picking
                                         if (waiting != null) {
-                                            vm.saveWorkPlan(waiting.copy(anchor = d.toString(), overrides = emptyMap()))
+                                            vm.saveWorkPlan(waiting.copy(anchor = d.toString(), overrides = emptyMap(), dayTimes = emptyMap()))
                                             picking = null
                                             wave = d to System.currentTimeMillis()
                                             scope.launch {
@@ -347,7 +364,8 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
             onDismiss = { setup = false },
             onWeekdays = { p ->
                 setup = false
-                vm.saveWorkPlan(p)
+                // From shifts to Monday–Friday: the days changed for the shifts do not fit any more.
+                vm.saveWorkPlan(if (plan.kind == PlanKind.WEEKDAYS) p else p.copy(overrides = emptyMap(), dayTimes = emptyMap()))
                 wave = today to System.currentTimeMillis()
             },
             onPickFirstDay = { p ->
@@ -586,7 +604,7 @@ private fun DayCell(
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(8.dp)) {
                 if (info.mark == Mark.NIGHT) Icon(Icons.Outlined.Bedtime, contentDescription = null, tint = Color.White, modifier = Modifier.size(8.dp))
                 if (info.holiday != null) Dot(if (bg != null) Color.White else holidayInk)
-                if (info.edited || info.note.isNotBlank()) Dot(if (bg != null) ink.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (info.edited || info.timesEdited || info.note.isNotBlank()) Dot(if (bg != null) ink.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -628,7 +646,7 @@ private fun MonthSummary(plan: WorkPlan, ym: YearMonth, today: LocalDate) {
     Column {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SummaryTile(s.shifts.toString(), if (plan.kind == PlanKind.WEEKDAYS) tr("работни дни") else tr("смени"), Modifier.weight(1f))
-        SummaryTile(s.hours.toString(), tr("часа"), Modifier.weight(1f))
+        SummaryTile(WorkText.hoursNumber(s.minutes), tr("часа"), Modifier.weight(1f))
         SummaryTile(s.onHolidays.toString(), tr("на празник"), Modifier.weight(1f))
         if (s.nights > 0) SummaryTile(s.nights.toString(), tr("нощни"), Modifier.weight(1f))
     }
@@ -814,16 +832,23 @@ private fun PlanSheet(
     }
 
     timeOf?.let { which ->
-        val (from, to) = when (which) {
-            "day" -> draft.dayFrom to draft.dayTo
-            "night" -> draft.nightFrom to draft.nightTo
-            else -> draft.workFrom to draft.workTo
+        fun h(a: Int, b: Int) = Span(a * 60, b * 60)
+        val (title, initial, usual) = when (which) {
+            "day" -> Triple(tr("Дневна смяна"), Span(draft.dayFrom, draft.dayTo), listOf(h(6, 18), h(7, 19), h(8, 20), Span(7 * 60 + 30, 19 * 60 + 30)))
+            "night" -> Triple(tr("Нощна смяна"), Span(draft.nightFrom, draft.nightTo), listOf(h(18, 6), h(19, 7), h(20, 8), Span(19 * 60 + 30, 7 * 60 + 30)))
+            else -> Triple(tr("Работни часове"), Span(draft.workFrom, draft.workTo), listOf(Span(8 * 60, 16 * 60 + 30), h(8, 17), Span(8 * 60 + 30, 17 * 60 + 30), h(9, 18)))
         }
-        RangeDialog(from, to, onDismiss = { timeOf = null }) { a, b ->
+        TimeRangeDialog(
+            title = title,
+            note = tr("Завърти колелцата или избери отдолу. Нищо не се запазва, докато не натиснеш „Запази“."),
+            initial = initial,
+            suggestions = usual.map { WorkText.range(it) to it },
+            onDismiss = { timeOf = null },
+        ) { s ->
             draft = when (which) {
-                "day" -> draft.copy(dayFrom = a, dayTo = b)
-                "night" -> draft.copy(nightFrom = a, nightTo = b)
-                else -> draft.copy(workFrom = a, workTo = b)
+                "day" -> draft.copy(dayFrom = s.from, dayTo = s.to)
+                "night" -> draft.copy(nightFrom = s.from, nightTo = s.to)
+                else -> draft.copy(workFrom = s.from, workTo = s.to)
             }
             timeOf = null
         }
@@ -944,35 +969,6 @@ private fun SwitchLine(title: String, checked: Boolean, enabled: Boolean = true,
     }
 }
 
-/** From – to: two clock faces one after the other. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun RangeDialog(from: Int, to: Int, onDismiss: () -> Unit, onDone: (Int, Int) -> Unit) {
-    var step by remember { mutableStateOf(0) }
-    var start by remember { mutableStateOf(from) }
-    key(step) {
-        val initial = if (step == 0) from else to
-        val state = rememberTimePickerState(initial / 60, initial % 60, is24Hour = true)
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(if (step == 0) tr("Начало") else tr("Край")) },
-            text = { TimePicker(state) },
-            confirmButton = {
-                TextButton(onClick = {
-                    val t = state.hour * 60 + state.minute
-                    if (step == 0) {
-                        start = t
-                        step = 1
-                    } else {
-                        onDone(start, t)
-                    }
-                }) { Text(if (step == 0) tr("Напред") else tr("Готово")) }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отказ")) } },
-        )
-    }
-}
-
 // ------------------------------------------------------------------ one day
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -981,6 +977,7 @@ private fun DaySheet(vm: MainViewModel, plan: WorkPlan, date: LocalDate, today: 
     val info = WorkCalendar.day(plan, date, today)
     val planned = WorkCalendar.planned(plan, date, today)
     var note by remember(date) { mutableStateOf(info.note) }
+    var editTimes by remember(date) { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = {
             if (note != info.note) vm.setWorkNote(date, note)
@@ -988,7 +985,10 @@ private fun DaySheet(vm: MainViewModel, plan: WorkPlan, date: LocalDate, today: 
         },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(WorkText.date(date) + " " + date.year, style = MaterialTheme.typography.headlineSmall)
             info.holiday?.let { h ->
                 Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)) {
@@ -1000,8 +1000,7 @@ private fun DaySheet(vm: MainViewModel, plan: WorkPlan, date: LocalDate, today: 
                 }
             }
             if (info.mark != null) {
-                val line = WorkText.mark(info.mark) + (WorkText.hours(plan, info.mark)?.let { " · $it" } ?: "")
-                Text(line, style = MaterialTheme.typography.titleMedium)
+                Text(WorkText.mark(info.mark), style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (info.edited) tr("Променено ръчно · по график: {0}", WorkText.mark(planned.mark).lowercase(I18n.locale))
                     else if (info.freeForHoliday) tr("По график – почиваш заради празника")
@@ -1009,6 +1008,16 @@ private fun DaySheet(vm: MainViewModel, plan: WorkPlan, date: LocalDate, today: 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val times = info.times
+                if (times != null) {
+                    DayTimesRow(
+                        times = times,
+                        shift = WorkCalendar.times(plan, info.mark),
+                        edited = info.timesEdited,
+                        onEdit = { editTimes = true },
+                        onReset = { vm.setWorkTimes(date, null) },
+                    )
+                }
                 Text(tr("Смени деня"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val choices = buildList {
@@ -1032,6 +1041,56 @@ private fun DaySheet(vm: MainViewModel, plan: WorkPlan, date: LocalDate, today: 
                 placeholder = { Text(tr("напр. размяна с колега")) },
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+    val times = info.times
+    if (editTimes && times != null) {
+        val shift = WorkCalendar.times(plan, info.mark) ?: times
+        // Quick ones: the shift as scheduled, or ending 1–4 hours earlier.
+        val quick = buildList {
+            add(tr("По график") to shift)
+            for (n in 1..4) if (shift.minutes > n * 60) add(tr("{0} ч по-малко", n) to Span(shift.from, Math.floorMod(shift.to - n * 60, 24 * 60)))
+        }
+        TimeRangeDialog(
+            title = tr("Часове за {0}", WorkText.date(date).replaceFirstChar { it.lowercase(I18n.locale) }),
+            note = tr("Денят е бил по-кратък или по-дълъг? Промени началото или края – часовете за месеца се смятат наново."),
+            initial = times,
+            suggestions = quick,
+            onDismiss = { editTimes = false },
+        ) { s ->
+            vm.setWorkTimes(date, s)
+            editTimes = false
+        }
+    }
+}
+
+/** The hours of one day: as scheduled, or changed for this day (with the way back). */
+@Composable
+private fun DayTimesRow(times: Span, shift: Span?, edited: Boolean, onEdit: () -> Unit, onReset: () -> Unit) {
+    Surface(
+        onClick = onEdit,
+        shape = RoundedCornerShape(20.dp),
+        color = if (edited) SelectedOrange.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainer,
+        border = if (edited) BorderStroke(1.dp, SelectedOrange.copy(alpha = 0.6f)) else null,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = if (edited) 4.dp else 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Schedule, contentDescription = null, tint = SelectedOrange, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(WorkText.range(times) + " · " + WorkText.length(times.minutes), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (edited && shift != null) tr("Променени часове · по график {0}", WorkText.range(shift)) else tr("Часове по график"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = onEdit) { Text(tr("Промени")) }
+            }
+            if (edited) {
+                TextButton(onClick = onReset, modifier = Modifier.padding(start = 22.dp)) { Text(tr("Върни часовете по график")) }
+            }
         }
     }
 }

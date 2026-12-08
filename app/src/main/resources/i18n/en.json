@@ -657,5 +657,16 @@
  "Велика събота": "Holy Saturday",
  "Работни часове": "Working hours",
  "РАБОТНО ВРЕМЕ": "WORKING HOURS",
- "ГРАФИК": "SCHEDULE"
+ "ГРАФИК": "SCHEDULE",
+ "до следващия ден": "until the next day",
+ "{0} – час": "{0} – hour",
+ "{0} – минути": "{0} – minutes",
+ "Завърти колелцата или избери отдолу. Нищо не се запазва, докато не натиснеш „Запази“.": "Turn the wheels or pick one below. Nothing is saved until you tap “Save”.",
+ "{0} ч по-малко": "{0} h less",
+ "Часове за {0}": "Hours for {0}",
+ "Денят е бил по-кратък или по-дълъг? Промени началото или края – часовете за месеца се смятат наново.": "Was the day shorter or longer? Change the start or the end – the month's hours are counted again.",
+ "Променени часове · по график {0}": "Hours changed · scheduled {0}",
+ "Часове по график": "Hours as scheduled",
+ "Промени": "Change",
+ "Върни часовете по график": "Back to the scheduled hours"
 }
