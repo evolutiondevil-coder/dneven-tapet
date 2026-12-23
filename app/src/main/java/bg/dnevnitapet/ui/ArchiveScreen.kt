@@ -127,8 +127,9 @@ fun ArchiveScreen(vm: MainViewModel, onBack: () -> Unit) {
     // Hundreds of pictures with their stories: looked through away from the main thread (typing stays
     // smooth), and only while they are on screen. Null = not looked through yet.
     val own = tab == 1
-    val matching by produceState<List<ArchiveEntry>?>(null, entries, query, translations, own) {
-        if (own) value = withContext(Dispatchers.Default) { entries.filter { ensureActive(); ArchiveSearch.matches(it, query, translations.entries) } }
+    val index = remember(entries, translations) { ArchiveSearch.Index(entries, translations.entries) }
+    val matching by produceState<List<ArchiveEntry>?>(null, index, query, own) {
+        if (own) value = withContext(Dispatchers.Default) { index.find(query) { ensureActive() } }
     }
     val found = matching.orEmpty()
     val countries = remember(entries, own) { if (own) ArchiveSearch.countries(entries) else emptyList() }

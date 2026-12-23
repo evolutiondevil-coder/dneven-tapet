@@ -48,23 +48,43 @@ object ArchiveSearch {
      * Every word of the search must be found in the title, place, story, category or country —
      * in the original or in Bulgarian ([translations]: original → Bulgarian).
      */
-    fun matches(e: ArchiveEntry, q: Query, translations: Map<String, String>): Boolean {
+    fun matches(e: ArchiveEntry, q: Query, translations: Map<String, String>): Boolean =
+        Index(listOf(e), translations).find(q).isNotEmpty()
+
+    /**
+     * The archive ready for searching: each picture's texts are put together once, at the first
+     * search, and not again at every letter typed.
+     */
+    class Index(private val entries: List<ArchiveEntry>, private val translations: Map<String, String>) {
+        private val texts = arrayOfNulls<String>(entries.size)
+
+        /** [step] is called for every picture (to stop a search that is not wanted any more). */
+        fun find(q: Query, step: () -> Unit = {}): List<ArchiveEntry> = entries.filterIndexed { i, e ->
+            step()
+            passes(e, q) && (q.words.isEmpty() || (texts[i] ?: text(e).also { texts[i] = it }).let { t -> q.words.all { it in t } })
+        }
+
+        private fun text(e: ArchiveEntry): String {
+            val c = e.candidate
+            val country = country(c)
+            return normalize(
+                listOf(
+                    c.title, c.location, c.description, country,
+                    translations[c.title.trim()].orEmpty(), translations[c.location.trim()].orEmpty(), translations[country].orEmpty(),
+                    category(c)?.label.orEmpty(),
+                ).joinToString(" "),
+            )
+        }
+    }
+
+    /** The filters (everything but the words). */
+    private fun passes(e: ArchiveEntry, q: Query): Boolean {
         val c = e.candidate
-        if (q.category != null && category(c) != q.category) return false
-        if (q.color != null && e.color != q.color) return false
-        if (q.country != null && country(c) != q.country) return false
-        if (q.source != null && c.sourceId != q.source) return false
-        if (q.year != null && year(e) != q.year) return false
-        if (q.words.isEmpty()) return true
-        val country = country(c)
-        val haystack = normalize(
-            listOf(
-                c.title, c.location, c.description, country,
-                translations[c.title.trim()].orEmpty(), translations[c.location.trim()].orEmpty(), translations[country].orEmpty(),
-                category(c)?.label.orEmpty(),
-            ).joinToString(" "),
-        )
-        return q.words.all { it in haystack }
+        return (q.category == null || category(c) == q.category) &&
+            (q.color == null || e.color == q.color) &&
+            (q.country == null || country(c) == q.country) &&
+            (q.source == null || c.sourceId == q.source) &&
+            (q.year == null || year(e) == q.year)
     }
 
     /** Countries in the archive, the most frequent first. */

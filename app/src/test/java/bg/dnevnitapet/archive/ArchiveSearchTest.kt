@@ -50,4 +50,15 @@ class ArchiveSearchTest {
         assertFalse(ArchiveSearch.matches(beach, ArchiveSearch.Query(country = "Norway"), emptyMap()))
         assertEquals(listOf(2025, 2024), ArchiveSearch.years(all))
     }
+
+    @Test
+    fun `one index answers one search after another`() {
+        val tr = mapOf("Norway" to "Норвегия")
+        val index = ArchiveSearch.Index(all, tr)
+        // Letter by letter, with and without filters, always the same as looking at each picture alone.
+        val texts = listOf("", "н", "но", "нор", "норвегия", "beach", "light", "light lofoten", "nothing")
+        val queries = texts.flatMap { t -> listOf(ArchiveSearch.Query(t), ArchiveSearch.Query(t, color = "blue"), ArchiveSearch.Query(t, year = 2024)) }
+        queries.forEach { q -> assertEquals("$q", all.filter { ArchiveSearch.matches(it, q, tr) }, index.find(q)) }
+        assertEquals(listOf(lofoten), index.find(ArchiveSearch.Query("норвегия")))
+    }
 }
