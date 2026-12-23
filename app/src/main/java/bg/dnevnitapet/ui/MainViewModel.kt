@@ -909,8 +909,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ?.takeIf { it != library.value.current?.key }
                 }
                 val r = engine.block(key)
-                _messages.emit(UiMessage(tr("Тази снимка няма да се показва повече"), tr("Отмени")) { unblock(key) })
-                if (r != null && r !is ChangeResult.Changed) report(r)
+                // One message: a second one right after it would take "Отмени" away.
+                val text = listOfNotNull(tr("Тази снимка няма да се показва повече"), r?.let(::failureText)).joinToString("\n")
+                _messages.emit(UiMessage(text, tr("Отмени")) { unblock(key) })
                 scheduler.enqueueRefill(userAsked = true)
             } finally {
                 _busy.value = false
@@ -1023,20 +1024,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun report(r: ChangeResult) {
-        when (r) {
-            is ChangeResult.Changed -> Unit
-            ChangeResult.NoImage -> _messages.emit(
-                UiMessage(
-                    when {
-                        settings.value.photoMode == PhotoMode.MINE -> tr("Още нямаш добавени снимки. Добави ги от „Моите снимки“.")
-                        settings.value.wifiOnly -> tr("Няма готови снимки. Ще изтегля, когато има Wi-Fi.")
-                        else -> tr("Няма готови снимки и интернет. Тапетът остава същият.")
-                    },
-                ),
-            )
-            is ChangeResult.Failed -> _messages.emit(UiMessage(tr("Неуспешна смяна: {0}", r.message)))
+    private fun report(r: ChangeResult) {
+        failureText(r)?.let(::say)
+    }
+
+    /** Why the wallpaper did not change; null when it did. */
+    private fun failureText(r: ChangeResult): String? = when (r) {
+        is ChangeResult.Changed -> null
+        ChangeResult.NoImage -> when {
+            settings.value.photoMode == PhotoMode.MINE -> tr("Още нямаш добавени снимки. Добави ги от „Моите снимки“.")
+            settings.value.wifiOnly -> tr("Няма готови снимки. Ще изтегля, когато има Wi-Fi.")
+            else -> tr("Няма готови снимки и интернет. Тапетът остава същият.")
         }
+        is ChangeResult.Failed -> tr("Неуспешна смяна: {0}", r.message)
     }
 
     /** Short message at the top of the screen. */

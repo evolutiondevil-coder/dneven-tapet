@@ -2,6 +2,7 @@ package bg.dnevnitapet.ui
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -20,7 +21,13 @@ val LocalMessages = staticCompositionLocalOf<SnackbarHostState> { error("no mess
 fun CollectMessages(vm: MainViewModel, messages: SnackbarHostState) {
     LaunchedEffect(messages) {
         vm.messages.collectLatest { m ->
-            val r = messages.showSnackbar(m.text, actionLabel = m.actionLabel, withDismissAction = m.actionLabel == null)
+            val r = messages.showSnackbar(
+                m.text,
+                actionLabel = m.actionLabel,
+                withDismissAction = true,
+                // "Отмени" stays 10 s (by default a message with a button would stay until it is tapped).
+                duration = if (m.actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Long,
+            )
             if (r == SnackbarResult.ActionPerformed) m.action?.invoke()
         }
     }
