@@ -41,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -67,6 +66,7 @@ import bg.dnevnitapet.model.WallpaperTarget
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import java.io.File
+import bg.dnevnitapet.R
 import bg.dnevnitapet.i18n.tr
 
 /**
@@ -84,24 +84,19 @@ fun AlbumsSection(vm: MainViewModel, st: LibraryState, s: Settings) {
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF5B8DEF).copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color(0xFF5B8DEF), modifier = Modifier.size(21.dp)) }
+                IconTile(R.drawable.ic_s_my_photos, Tint.BLUE)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Албуми"), style = MaterialTheme.typography.bodyLarge)
+                    Text(tr("Албуми"), style = MaterialTheme.typography.titleMedium)
                     Text(
                         tr("Подреди снимките си в албуми и избери кой къде да се показва"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Surface(shape = RoundedCornerShape(10.dp), color = SelectedOrange.copy(alpha = 0.14f), modifier = Modifier.padding(top = 6.dp)) {
-                        Text(tr("По избор"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
-                    }
+                    OptionalNote(tr("По избор"), Modifier.padding(top = 7.dp))
                 }
                 Spacer(Modifier.width(8.dp))
-                Switch(checked = s.albumsOn, colors = choiceSwitchColors(), onCheckedChange = null)
+                AppSwitch(s.albumsOn, onCheckedChange = null)
             }
             if (s.albumsOn) {
                 LazyRow(

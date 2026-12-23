@@ -169,13 +169,41 @@ fun TimeRangeDialog(
     }
 }
 
+/** One time of the day on wheels (when the wallpaper changes); nothing is kept until "Запази". */
+@Composable
+fun TimeDialog(title: String, initial: Int, onDismiss: () -> Unit, onDone: (Int) -> Unit) {
+    // A time set before to the minute (07:32) stays exact; otherwise the wheel goes in steps of 5.
+    val step = if (initial % MINUTE_STEP == 0) MINUTE_STEP else 1
+    var minutes by remember { mutableIntStateOf(initial) }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(14.dp))
+                TimeWheels(null, minutes, { minutes = it }, step = step)
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(48.dp)) { Text(tr("Отказ")) }
+                    Button(
+                        onClick = { onDone(minutes) },
+                        colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) { Text(tr("Запази")) }
+                }
+            }
+        }
+    }
+}
+
 /** "Начало" and its hour and minute wheels, with the chosen row lit up across both. */
 @Composable
-private fun TimeWheels(title: String, minutes: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun TimeWheels(title: String?, minutes: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, step: Int = MINUTE_STEP) {
     val latest by rememberUpdatedState(minutes)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(6.dp))
+        if (title != null) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
+        }
         Box(contentAlignment = Alignment.Center) {
             Box(
                 Modifier.width(124.dp).height(WheelRow)
@@ -188,15 +216,15 @@ private fun TimeWheels(title: String, minutes: Int, onChange: (Int) -> Unit, mod
                     value = minutes / 60,
                     onValue = { h -> onChange(h * 60 + latest % 60) },
                     text = { "%02d".format(it) },
-                    description = tr("{0} – час", title),
+                    description = if (title == null) tr("Час") else tr("{0} – час", title),
                 )
                 Text(":", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Wheel(
-                    count = 60 / MINUTE_STEP,
-                    value = minutes % 60 / MINUTE_STEP,
-                    onValue = { m -> onChange(latest / 60 * 60 + m * MINUTE_STEP) },
-                    text = { "%02d".format(it * MINUTE_STEP) },
-                    description = tr("{0} – минути", title),
+                    count = 60 / step,
+                    value = minutes % 60 / step,
+                    onValue = { m -> onChange(latest / 60 * 60 + m * step) },
+                    text = { "%02d".format(it * step) },
+                    description = if (title == null) tr("Минути") else tr("{0} – минути", title),
                 )
             }
         }

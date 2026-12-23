@@ -119,11 +119,16 @@ class PanoramaWallpaperService : WallpaperService() {
         private var calm = false
         private var lastMoveAt = 0L
 
-        /** At most one drawing per screen frame, however many sensor events come in. */
+        /**
+         * Everything that moves goes through here: at most one drawing per screen frame, in step with
+         * the screen (60, 90 or 120 Hz), however many animations and sensor events there are.
+         */
         private var drawPending = false
         private val drawFrame = android.view.Choreographer.FrameCallback {
             drawPending = false
+            val more = moveOn()
             draw()
+            if (more) requestDraw()
         }
 
         private fun requestDraw() {
@@ -170,36 +175,46 @@ class PanoramaWallpaperService : WallpaperService() {
         private var fadingFrom: Bitmap? = null
         private var fadeStart = 0L
         private val fadePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        private val fade = object : Runnable {
-            override fun run() {
-                draw()
-                if (fadingFrom != null) handler.postDelayed(this, FRAME_MS)
-            }
-        }
 
         private var animFrom = 0f
         private var animTo = 0f
         private var animStart = 0L
-        private val animate = object : Runnable {
-            override fun run() {
-                val t = ((SystemClock.uptimeMillis() - animStart).toFloat() / ANIM_MS).coerceIn(0f, 1f)
-                val eased = 1f - (1f - t) * (1f - t) * (1f - t)
-                offset = animFrom + (animTo - animFrom) * eased
-                draw()
-                if (t < 1f) handler.postDelayed(this, FRAME_MS)
-            }
-        }
+        private var sliding = false
 
         /** In the system's preview the picture pans slowly, so one sees what the panorama does. */
         private var previewStart = 0L
-        private val previewPan = object : Runnable {
-            override fun run() {
-                if (!visible || !isPreview) return
-                val t = (SystemClock.uptimeMillis() - previewStart) / PREVIEW_PERIOD_MS.toDouble()
-                offset = (0.5 + 0.5 * sin(2 * PI * t)).toFloat().coerceIn(0f, 1f)
-                draw()
-                handler.postDelayed(this, FRAME_MS)
+        private var panning = false
+        private val startPan = Runnable {
+            if (visible && isPreview) {
+                previewStart = SystemClock.uptimeMillis()
+                panning = true
+                requestDraw()
             }
+        }
+
+        /** Moves the running animations to this moment; true while something is still moving. */
+        private fun moveOn(): Boolean {
+            if (!visible) {
+                // Nobody is looking: no drawing in vain, everything is simply at its end.
+                if (sliding) offset = animTo
+                sliding = false
+                panning = false
+                fadingFrom = null
+                return false
+            }
+            val now = SystemClock.uptimeMillis()
+            if (sliding) {
+                val t = ((now - animStart).toFloat() / ANIM_MS).coerceIn(0f, 1f)
+                val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+                offset = animFrom + (animTo - animFrom) * eased
+                if (t >= 1f) sliding = false
+            }
+            if (panning) {
+                val t = (now - previewStart) / PREVIEW_PERIOD_MS.toDouble()
+                offset = (0.5 + 0.5 * sin(2 * PI * t)).toFloat().coerceIn(0f, 1f)
+            }
+            if (fadingFrom != null && now - fadeStart >= FADE_MS) fadingFrom = null
+            return sliding || panning || fadingFrom != null
         }
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
@@ -250,16 +265,15 @@ class PanoramaWallpaperService : WallpaperService() {
 
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
-            handler.removeCallbacks(previewPan)
+            handler.removeCallbacks(startPan)
             updateSensor()
             updateClock()
             if (visible) {
                 load()
                 draw()
-                if (isPreview) {
-                    previewStart = SystemClock.uptimeMillis()
-                    handler.postDelayed(previewPan, 600)
-                }
+                if (isPreview) handler.postDelayed(startPan, 600)
+            } else {
+                moveOn()
             }
         }
 
@@ -285,7 +299,7 @@ class PanoramaWallpaperService : WallpaperService() {
                 Stats.launcherScrolls = true
                 Log.i(TAG, "launcher reports positions (step $xOffsetStep)")
             }
-            handler.removeCallbacks(animate)
+            sliding = false
             offset = xOffset.coerceIn(0f, 1f)
             draw()
         }
@@ -439,11 +453,11 @@ class PanoramaWallpaperService : WallpaperService() {
 
         private fun slideTo(target: Float) {
             if (abs(target - offset) < 0.001f) return
-            handler.removeCallbacks(animate)
             animFrom = offset
             animTo = target
             animStart = SystemClock.uptimeMillis()
-            handler.post(animate)
+            sliding = true
+            requestDraw()
         }
 
         /** Loads the current picture in the background (big pictures are reduced to the screen's height). */
@@ -465,8 +479,7 @@ class PanoramaWallpaperService : WallpaperService() {
                         if (old != null && visible && !isPreview) {
                             fadingFrom = old
                             fadeStart = SystemClock.uptimeMillis()
-                            handler.removeCallbacks(fade)
-                            handler.post(fade)
+                            requestDraw()
                         }
                         bitmap = decoded
                         blurred = null
@@ -505,8 +518,6 @@ class PanoramaWallpaperService : WallpaperService() {
                     matrix.setScale(po.scale, po.scale)
                     matrix.postTranslate(po.left, po.top)
                     canvas.drawBitmap(old, matrix, paint)
-                } else if (old != null) {
-                    fadingFrom = null
                 }
                 val p = WallpaperSize.placement(bmp.width, bmp.height, surfaceW, surfaceH, offset, zoom, tiltX, tiltY)
                 val soft = blurred?.takeIf { settings.readableIcons == ReadableMode.DIM_BLUR }
@@ -559,7 +570,6 @@ class PanoramaWallpaperService : WallpaperService() {
     companion object {
         private const val TAG = "DnevenTapet"
         private const val ANIM_MS = 350f
-        private const val FRAME_MS = 16L
         private const val PREVIEW_PERIOD_MS = 7000L
         /** Without positions from the launcher: a swipe moves by one of this many screens. */
         private const val FALLBACK_SCREENS = 3

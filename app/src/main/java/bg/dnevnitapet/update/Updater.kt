@@ -146,16 +146,18 @@ class Updater(private val context: Context, private val http: Http) {
         return ReleaseInfo(tag, version, apk, 0, page, "")
     }
 
-    /** Downloads the release's APK (kept for a retry) and checks that it is really this app. */
     private val downloadLock = kotlinx.coroutines.sync.Mutex()
 
-    /** (One download at a time: the early download at opening and "Обнови" may meet.) */
+    /**
+     * Downloads the release's APK (kept for a retry) and checks that it is really this app.
+     * (One download at a time: the early download at opening and "Обнови" may meet.)
+     */
     suspend fun download(release: ReleaseInfo): File = downloadLock.withLock { downloadOnce(release) }
 
     private suspend fun downloadOnce(release: ReleaseInfo): File = withContext(Dispatchers.IO) {
         dir.mkdirs()
         val file = File(dir, "DnevenTapet-${release.version}.apk")
-        if (!(file.exists() && release.apkSize > 0 && file.length() == release.apkSize && isThisApp(file))) {
+        if (!isReady(file, release)) {
             file.delete()
             dir.listFiles()?.forEach { it.delete() }
             http.downloadImage(release.apkUrl, file, maxBytes = 100L * 1024 * 1024)
@@ -165,6 +167,18 @@ class Updater(private val context: Context, private val http: Http) {
             throw IOException(tr("Изтегленият файл не е Дневен тапет"))
         }
         file
+    }
+
+    /**
+     * The file downloaded before is complete and is this very version. (From the releases page the size
+     * is not known – then the version inside the file decides, instead of downloading it at every opening.)
+     */
+    private fun isReady(file: File, release: ReleaseInfo): Boolean {
+        if (!file.exists() || !isThisApp(file)) return false
+        if (release.apkSize > 0) return file.length() == release.apkSize
+        @Suppress("DEPRECATION")
+        val version = runCatching { context.packageManager.getPackageArchiveInfo(file.path, 0)?.versionName }.getOrNull()
+        return version == release.version
     }
 
     /** The APK is an installable package of this same app. */

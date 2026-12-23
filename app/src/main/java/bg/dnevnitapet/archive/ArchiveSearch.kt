@@ -8,6 +8,9 @@ import java.text.Normalizer
 
 /** Search and filters of the archive. Pure logic, unit-tested. */
 object ArchiveSearch {
+    private val ACCENTS = Regex("\\p{Mn}+")
+    private val SPACES = Regex("\\s+")
+
     data class Query(
         val text: String = "",
         val category: Category? = null,
@@ -16,6 +19,9 @@ object ArchiveSearch {
         val source: String? = null,
         val year: Int? = null,
     ) {
+        /** The words to look for, ready for comparing (worked out once, not for every picture). */
+        val words: List<String> by lazy { normalize(text).split(SPACES).filter { it.length >= 2 } }
+
         val isEmpty get() = text.isBlank() && category == null && color == null && country == null && source == null && year == null
     }
 
@@ -35,7 +41,7 @@ object ArchiveSearch {
     /** Lower case, no accents ("Hamnøya" finds "hamnoya"), so typing is forgiving. */
     fun normalize(s: String): String =
         Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
+            .replace(ACCENTS, "")
             .replace('ø', 'o').replace('æ', 'a').replace('ß', 's')
 
     /**
@@ -49,8 +55,7 @@ object ArchiveSearch {
         if (q.country != null && country(c) != q.country) return false
         if (q.source != null && c.sourceId != q.source) return false
         if (q.year != null && year(e) != q.year) return false
-        val words = normalize(q.text).split(Regex("\\s+")).filter { it.length >= 2 }
-        if (words.isEmpty()) return true
+        if (q.words.isEmpty()) return true
         val country = country(c)
         val haystack = normalize(
             listOf(
@@ -59,7 +64,7 @@ object ArchiveSearch {
                 category(c)?.label.orEmpty(),
             ).joinToString(" "),
         )
-        return words.all { it in haystack }
+        return q.words.all { it in haystack }
     }
 
     /** Countries in the archive, the most frequent first. */

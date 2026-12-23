@@ -13,6 +13,7 @@ import bg.dnevnitapet.sources.ImageSource
 import bg.dnevnitapet.sources.apod.ApodSource
 import bg.dnevnitapet.sources.wikimedia.WikimediaSource
 import bg.dnevnitapet.wallpaper.MyPhotos
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -48,14 +49,19 @@ data class ArchiveState(
  * "Архив": every picture prepared or shown on this phone (a small preview, its colour and texts),
  * plus older pictures from NASA's and Wikimedia's archives on request ("Още от архива").
  */
-class Archive(private val context: Context, private val http: Http) {
-    private val store = JsonFileStore(File(context.filesDir, "archive.json"), ArchiveState.serializer()) { ArchiveState() }
+class Archive(private val context: Context, private val http: Http, background: CoroutineScope) {
+    // Up to 900 pictures with their stories (about 1 MB): read in the background, not while the app starts.
+    private val store = JsonFileStore(File(context.filesDir, "archive.json"), ArchiveState.serializer(), background) { ArchiveState() }
     val state = store.state
     private val dir = File(context.filesDir, "archive")
     private val mutex = Mutex()
 
+    /** Waits until the archive has been read from the phone. */
+    suspend fun ready() = store.ready()
+
     /** Adds the pictures of the library not yet in the archive (own photos stay out). */
     suspend fun record(items: List<StoredImage>) = mutex.withLock {
+        store.ready()
         val known = store.value.entries.associateBy { it.candidate.key }
         val fresh = items.filter { it.key !in known && !MyPhotos.isMine(it.key) && File(it.file).exists() }.distinctBy { it.key }
         val shown = items.filter { it.shownAt > 0 && known[it.key]?.let { e -> e.shownAt < it.shownAt } == true }.associateBy { it.key }
@@ -82,6 +88,7 @@ class Archive(private val context: Context, private val http: Http) {
 
     /** Older pictures from NASA's and Wikimedia's archives. @return how many were added. */
     suspend fun loadMore(settings: Settings): Int = mutex.withLock {
+        store.ready()
         val today = LocalDate.now()
         var added = 0
         val sources: List<ImageSource> = listOf(WikimediaSource(), ApodSource())

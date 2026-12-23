@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Icons "leaf", duotone (MIT, see licenses/Phosphor-MIT.txt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.35"
+        android:pathData="M63.81 192.19C15.92 112.38 79.81 32.57 215.45 40.55 223.43 176.23 143.62 240.08 63.81 192.19Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M223.45 40.07A8 8 0 0 0 215.93 32.55C139.8 28.08 78.82 51 52.82 94A87.09 87.09 0 0 0 40.06 143C40.63 158.92 45.27 175 53.85 190.85L34.34 210.35A8 8 0 0 0 45.66 221.67L65.16 202.16C81 210.73 97.09 215.37 113 215.94Q114.67 216 116.33 216A86.93 86.93 0 0 0 162 203.18C205 177.18 227.93 116.21 223.45 40.07ZM153.75 189.5C131 203.28 104.07 203.5 77.04 190.27L165.67 101.65A8 8 0 0 0 154.35 90.33L65.73 179C52.54 152 52.73 125 66.5 102.29 88.59 65.82 141.1 45.85 207.81 48.23 210.2 114.89 190.22 167.41 153.75 189.5Z" />
+</vector>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Icons "device-rotate", duotone (MIT, see licenses/Phosphor-MIT.txt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.35"
+        android:pathData="M192 56V200A16 16 0 0 1 176 216H80A16 16 0 0 1 64 200V56A16 16 0 0 1 80 40H176A16 16 0 0 1 192 56Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M205.66 221.66L181.66 245.66A8 8 0 0 1 170.34 234.34L180.69 224H80A24 24 0 0 1 56 200V104A8 8 0 0 1 72 104V200A8 8 0 0 0 80 208H180.69L170.34 197.66A8 8 0 0 1 181.66 186.34L205.66 210.34A8 8 0 0 1 205.66 221.66ZM80 72A8 8 0 0 0 85.66 58.34L75.31 48H176A8 8 0 0 1 184 56V152A8 8 0 0 0 200 152V56A24 24 0 0 0 176 32H75.31L85.66 21.66A8 8 0 1 0 74.34 10.34L50.34 34.34A8 8 0 0 0 50.34 45.66L74.34 69.66A8 8 0 0 0 80 72Z" />
+</vector>

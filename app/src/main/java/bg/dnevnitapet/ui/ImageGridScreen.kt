@@ -30,12 +30,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,13 +62,10 @@ fun ImageGridScreen(vm: MainViewModel, favorites: Boolean, onBack: () -> Unit, o
     val st by vm.library.collectAsStateWithLifecycle()
     val translations by vm.translations.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
     var selected by remember { mutableStateOf<StoredImage?>(null) }
     var info by remember { mutableStateOf<StoredImage?>(null) }
     val saveToGallery = rememberGallerySave(vm)
     val context = LocalContext.current
-
-    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it.text) } }
 
     val items = if (favorites) st.favorites else listOfNotNull(st.current) + st.history
     // A large title that shrinks into the bar while scrolling (the modern Android look).
@@ -88,7 +82,6 @@ fun ImageGridScreen(vm: MainViewModel, favorites: Boolean, onBack: () -> Unit, o
                 colors = TopAppBarDefaults.largeTopAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         if (items.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {

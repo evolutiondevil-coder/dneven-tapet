@@ -13,6 +13,7 @@ import bg.dnevnitapet.sources.int
 import bg.dnevnitapet.sources.obj
 import bg.dnevnitapet.sources.parseJson
 import bg.dnevnitapet.sources.str
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -191,12 +192,13 @@ data class ArtState(
 )
 
 /** "Пауза за изкуство": famous paintings, each shown once, a few fetched at a time. */
-class ArtCollection(context: Context, private val http: Http) {
-    private val store = JsonFileStore(File(context.filesDir, "art-commons.json"), ArtState.serializer()) { ArtState() }
+class ArtCollection(context: Context, private val http: Http, background: CoroutineScope? = null) {
+    private val store = JsonFileStore(File(context.filesDir, "art-commons.json"), ArtState.serializer(), background) { ArtState() }
     private val mutex = Mutex()
 
     /** The next painting not shown yet (fetches more when few are left). */
     suspend fun next(): Artwork? = mutex.withLock {
+        store.ready()
         var st = store.value
         var tries = 0
         if (!st.famousDone) {

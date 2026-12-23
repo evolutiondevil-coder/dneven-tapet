@@ -267,9 +267,8 @@ class WallpaperEngine(
 
     /** Own photos in the order they will come. */
     fun upcomingMine(st: LibraryState = library.value): List<StoredImage> {
-        val album = usableMine(st)
-        val keys = MyPhotos.upcoming(album.map { it.key }, st.myRotation, st.current?.key)
-        return keys.mapNotNull { k -> album.firstOrNull { it.key == k } }
+        val album = usableMine(st).associateBy { it.key }
+        return MyPhotos.upcoming(album.keys.toList(), st.myRotation, st.current?.key).mapNotNull(album::get)
     }
 
     private suspend fun nextMineLocked(trigger: Trigger): ChangeResult? {
@@ -632,7 +631,7 @@ class WallpaperEngine(
         }
     }
 
-    suspend fun clearQueue() {
+    suspend fun clearQueue() = withContext(Dispatchers.IO) {
         library.update { it.copy(queue = emptyList()) }
         cleanupFiles()
     }

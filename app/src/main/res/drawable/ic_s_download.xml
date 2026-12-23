@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Icons "wifi-high", duotone (MIT, see licenses/Phosphor-MIT.txt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.35"
+        android:pathData="M238.2 87.69L134.2 213.12A8 8 0 0 1 121.9 213.12L17.8 87.69A7.79 7.79 0 0 1 19.11 76.48 180.75 180.75 0 0 1 236.89 76.48 7.79 7.79 0 0 1 238.2 87.69Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M247.89 80.91A15.93 15.93 0 0 0 241.72 70.1 186.67 186.67 0 0 0 128 32 186.67 186.67 0 0 0 14.28 70.1 15.93 15.93 0 0 0 8.11 80.91 15.65 15.65 0 0 0 11.65 92.8L115.65 218.23A15.93 15.93 0 0 0 128 224H128A15.93 15.93 0 0 0 140.31 218.23L244.31 92.8A15.65 15.65 0 0 0 247.89 80.91ZM128 208L24.09 82.74A170.76 170.76 0 0 1 128 48 170.76 170.76 0 0 1 231.91 82.74Z" />
+</vector>

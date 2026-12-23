@@ -6,8 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -23,8 +21,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,10 +34,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -67,20 +61,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -163,7 +150,6 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
     val translations by vm.translations.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
     var showInfo by remember { mutableStateOf(false) }
     // The logo's card ("Днес" / "Моят дневник") and the story it can open.
     var showToday by rememberSaveable { mutableStateOf(false) }
@@ -177,13 +163,6 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
     }
     val unrestricted = remember(resumeTick) { Power.isUnrestricted(context) }
     val saveToGallery = rememberGallerySave(vm)
-
-    LaunchedEffect(Unit) {
-        vm.messages.collect { m ->
-            val r = snackbar.showSnackbar(m.text, actionLabel = m.actionLabel, withDismissAction = m.actionLabel == null)
-            if (r == SnackbarResult.ActionPerformed) m.action?.invoke()
-        }
-    }
 
     // Every opening: the picture settles in (zooms out a little), the controls rise from below and
     // a short phrase shows for a moment. Starts in the "before" state so nothing flashes first.
@@ -737,7 +716,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
             )
         }
 
-        // "Пауза за изкуство" after every 20 pictures browsed.
+        // "Пауза за изкуство" after every 30 pictures browsed.
         val artShow by vm.art.collectAsStateWithLifecycle()
         AnimatedVisibility(visible = artShow != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             artShow?.let { a -> ArtBreak(a, busy, onApply = { vm.applyArt(a) }, onClose = vm::closeArt, onAnswer = vm::answerArt) }
@@ -760,8 +739,6 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
             val g = greeting
             if (g != null) DailyGreeting(g.greeting, g.date, g.line, onDone = vm::closeGreeting)
         }
-
-        SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = if (showSourceSwitch) 104.dp else 56.dp))
     }
 
     // Once after an update: "Какво ново".

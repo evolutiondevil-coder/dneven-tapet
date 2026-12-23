@@ -38,6 +38,10 @@ class App : Application(), coil.ImageLoaderFactory {
         }
         // Every picture fades in softly when it has loaded (instead of popping in).
         .crossfade(220)
+        // Small previews from the internet are kept for next time, but no more than this (it was up to 250 MB).
+        .diskCache {
+            coil.disk.DiskCache.Builder().directory(File(cacheDir, "image_cache")).maxSizeBytes(60L * 1024 * 1024).build()
+        }
         .build()
 
     lateinit var graph: AppGraph
@@ -55,6 +59,11 @@ class App : Application(), coil.ImageLoaderFactory {
                 crash.delete()
             }
             graph.scheduler.reschedule()
+        }
+        // The widget shows the title in Bulgarian: once the translations have been read, it is written again.
+        graph.appScope.launch {
+            graph.stories.loaded()
+            runCatching { NextWidgetProvider.updateAll(this@App) }
         }
     }
 
@@ -92,10 +101,11 @@ class AppGraph(private val app: Application) {
     val scheduler = Scheduler(app, engine)
     val gallery = GallerySaver(app, http)
     val updater = bg.dnevnitapet.update.Updater(app, http)
-    val stories = bg.dnevnitapet.story.StoryTranslator(app, settings)
+    val stories = bg.dnevnitapet.story.StoryTranslator(app, settings, appScope)
     val places = bg.dnevnitapet.story.Places(app, http)
-    val archive = bg.dnevnitapet.archive.Archive(app, http)
-    val art = bg.dnevnitapet.art.ArtCollection(app, http)
+    val archive = bg.dnevnitapet.archive.Archive(app, http, appScope)
+    /** Only made when a painting is wanted (most starts of the app never need it). */
+    val art by lazy { bg.dnevnitapet.art.ArtCollection(app, http, appScope) }
     val onThisDay = bg.dnevnitapet.story.OnThisDay(app, http)
     /** "Работен график": the work schedule (kept apart from the wallpapers). */
     val work = JsonFileStore(File(app.filesDir, "work.json"), bg.dnevnitapet.work.WorkPlan.serializer()) { bg.dnevnitapet.work.WorkPlan() }

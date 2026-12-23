@@ -13,6 +13,7 @@ import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,8 +34,12 @@ data class TranslationCache(val entries: Map<String, String> = emptyMap())
  * The Bulgarian language pack (~30 MB) is downloaded once, over Wi-Fi unless the user asks;
  * after that everything works offline. Translations are kept, so each text is translated once.
  */
-class StoryTranslator(private val context: Context, private val settings: JsonFileStore<Settings>) {
-    private val store = JsonFileStore(File(context.filesDir, "translations.json"), TranslationCache.serializer()) { TranslationCache() }
+class StoryTranslator(private val context: Context, private val settings: JsonFileStore<Settings>, background: CoroutineScope) {
+    // Up to 1500 texts in two languages: read in the background, not while the app starts.
+    private val store = JsonFileStore(File(context.filesDir, "translations.json"), TranslationCache.serializer(), background) { TranslationCache() }
+
+    /** Waits until the translations made before have been read from the phone. */
+    suspend fun loaded() = store.ready()
 
     /** Every translation made so far (original text → Bulgarian). */
     val cache: StateFlow<TranslationCache> = store.state
@@ -98,6 +103,7 @@ class StoryTranslator(private val context: Context, private val settings: JsonFi
     /** Translates [texts] (cached ones are not sent again). @return null when the language pack is missing. */
     suspend fun translate(texts: List<String>): List<String>? {
         if (!settings.value.translateStories || !isReady()) return null
+        store.ready()
         val fresh = LinkedHashMap<String, String>()
         val out = texts.map { raw ->
             val text = raw.trim()
@@ -131,6 +137,7 @@ class StoryTranslator(private val context: Context, private val settings: JsonFi
     /** Translates the titles (and places) of these pictures in the background, a few at a time. */
     suspend fun translateTitles(candidates: List<Candidate>) {
         if (!isReady()) return
+        store.ready()
         val todo = candidates.filter { StoryText.translatable(it) }
             .flatMap { listOf(it.title, it.location) }
             .map { it.trim() }

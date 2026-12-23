@@ -1,6 +1,9 @@
 package bg.dnevnitapet.ui
 
-import androidx.compose.foundation.BorderStroke
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,11 +50,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -103,8 +103,6 @@ fun ArchiveScreen(vm: MainViewModel, onBack: () -> Unit) {
     val archive by vm.archive.collectAsStateWithLifecycle()
     val translations by vm.translations.collectAsStateWithLifecycle()
     val web by vm.web.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it.text) } }
 
     // 0 = in the internet (the main use), 1 = the pictures seen on this phone.
     var tab by rememberSaveable { mutableStateOf(0) }
@@ -126,10 +124,16 @@ fun ArchiveScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     val entries = archive.entries
     val query = ArchiveSearch.Query(text, category, color, country, source, year)
-    val found = remember(entries, query, translations) { entries.filter { ArchiveSearch.matches(it, query, translations.entries) } }
-    val countries = remember(entries) { ArchiveSearch.countries(entries) }
-    val years = remember(entries) { ArchiveSearch.years(entries) }
-    val sources = remember(entries) { ArchiveSearch.sources(entries) }
+    // Hundreds of pictures with their stories: looked through away from the main thread (typing stays
+    // smooth), and only while they are on screen. Null = not looked through yet.
+    val own = tab == 1
+    val matching by produceState<List<ArchiveEntry>?>(null, entries, query, translations, own) {
+        if (own) value = withContext(Dispatchers.Default) { entries.filter { ensureActive(); ArchiveSearch.matches(it, query, translations.entries) } }
+    }
+    val found = matching.orEmpty()
+    val countries = remember(entries, own) { if (own) ArchiveSearch.countries(entries) else emptyList() }
+    val years = remember(entries, own) { if (own) ArchiveSearch.years(entries) else emptyList() }
+    val sources = remember(entries, own) { if (own) ArchiveSearch.sources(entries) else emptyList() }
     fun bg(s: String) = translations.entries[s] ?: s
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     // Near the end of the internet results: the next page.
@@ -145,7 +149,6 @@ fun ArchiveScreen(vm: MainViewModel, onBack: () -> Unit) {
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Назад")) } },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyVerticalGrid(
             state = gridState,
@@ -287,7 +290,7 @@ fun ArchiveScreen(vm: MainViewModel, onBack: () -> Unit) {
                     }
                 }
             } else {
-                if (found.isEmpty()) {
+                if (matching?.isEmpty() == true) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(

@@ -12,6 +12,7 @@ import bg.dnevnitapet.sources.label
 import bg.dnevnitapet.wallpaper.ChangeResult
 import bg.dnevnitapet.wallpaper.MyPhotos
 import bg.dnevnitapet.wallpaper.Trigger
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -20,7 +21,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import bg.dnevnitapet.i18n.tr
 
 data class UiMessage(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null)
@@ -53,6 +56,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun recordOpenedDay() {
         val today = java.time.LocalDate.now().toString()
         viewModelScope.launch {
+            graph.archive.ready()
             val earliest = (graph.archive.state.value.entries.map { it.addedAt } + library.value.history.map { it.shownAt })
                 .filter { it > 0 }.minOrNull()
                 ?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() }
@@ -370,8 +374,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _web.value = WebSearchState(query = q, loading = true)
         webJob = viewModelScope.launch {
             val en = english ?: runCatching { graph.stories.toEnglish(q) }.getOrNull()
+            ensureActive()
             webQueries = listOfNotNull(english ?: q, en.takeIf { english == null })
             val found = runCatching { graph.webSearch.search(webQueries, 0) }.getOrDefault(emptyList())
+            // Another search has started meanwhile: this one's result is not wanted any more.
+            ensureActive()
             _web.value = WebSearchState(query = q, results = found, loading = false, page = 0, end = found.isEmpty(), english = en)
             // Their titles in Bulgarian, as they come.
             graph.appScope.launch { runCatching { graph.stories.translateTitles(found.map { it.candidate }) } }
@@ -385,6 +392,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _web.value = st.copy(loading = true)
         webJob = viewModelScope.launch {
             val more = runCatching { graph.webSearch.search(webQueries, st.page + 1) }.getOrDefault(emptyList())
+            ensureActive()
             val known = st.results.map { it.candidate.key }.toSet()
             val fresh = more.filter { it.candidate.key !in known }
             _web.value = _web.value.copy(results = st.results + fresh, loading = false, page = st.page + 1, end = fresh.isEmpty())
@@ -478,7 +486,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun nextPlanned(): Long? = scheduler.nextPlanned()
     fun canScheduleExact(): Boolean = scheduler.canScheduleExact()
-    fun cacheBytes(): Long = engine.cacheBytes()
+
+    /** Space used by the pictures (counted away from the main thread: there can be hundreds of files). */
+    suspend fun cacheBytes(): Long = withContext(Dispatchers.IO) { engine.cacheBytes() }
 
     // ---------------------------------------------------------------- new version
 
@@ -685,15 +695,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (s.greetedDay == today) return
         viewModelScope.launch { graph.settings.update { it.copy(greetedDay = today) } }
         val current = library.value.current
+        // (The translations are read in the background at a start: the picture's title follows when they are there.)
+        viewModelScope.launch {
+            graph.stories.loaded()
+            _greeting.value = _greeting.value?.copy(line = greetingLine(current))
+        }
         _greeting.value = GreetingInfo(
             greeting = Greeting.phrase(java.time.LocalTime.now().hour),
             date = Greeting.date(java.time.LocalDate.now()),
-            line = when {
-                current == null -> tr("Днес ще ти сложа нова снимка.")
-                MyPhotos.isMine(current.key) -> tr("Днешният ти тапет е твоя снимка.")
-                else -> tr("Днешният ти тапет е от {0}:\n{1}", bg.dnevnitapet.sources.SourceRegistry.name(current.candidate.sourceId), graph.stories.title(current.candidate))
-            },
+            line = greetingLine(current),
         )
+    }
+
+    private fun greetingLine(current: StoredImage?): String = when {
+        current == null -> tr("Днес ще ти сложа нова снимка.")
+        MyPhotos.isMine(current.key) -> tr("Днешният ти тапет е твоя снимка.")
+        else -> tr("Днешният ти тапет е от {0}:\n{1}", bg.dnevnitapet.sources.SourceRegistry.name(current.candidate.sourceId), graph.stories.title(current.candidate))
     }
 
     /** Called when the app comes to the foreground: catch up on a missed change, refill the queue. */
@@ -740,7 +757,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * changes will use them (internet pictures, own photos, or both taking turns).
      */
     fun browseList(st: LibraryState = library.value, s: Settings = settings.value, online: Boolean = _browseOnline.value): List<StoredImage> {
-        val upcoming = MyPhotos.upcomingShown(s.photoMode, st.queue, engine.upcomingMine(st), MyPhotos.isMine(st.current?.key), online)
+        // (Only internet pictures in use: the own photos' files are not looked up at all.)
+        val mine = if (s.photoMode == PhotoMode.ONLINE) emptyList() else engine.upcomingMine(st)
+        val upcoming = MyPhotos.upcomingShown(s.photoMode, st.queue, mine, MyPhotos.isMine(st.current?.key), online)
         return MyPhotos.browseOrder(st.history, st.current, upcoming) { it.key }
     }
 
@@ -1035,7 +1054,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _importing = MutableStateFlow<Pair<Int, Int>?>(null)
     val importing: StateFlow<Pair<Int, Int>?> = _importing.asStateFlow()
 
-    fun myPhotosBytes(): Long = engine.myPhotosBytes()
+    suspend fun myPhotosBytes(): Long = withContext(Dispatchers.IO) { engine.myPhotosBytes() }
 
     fun setPhotoMode(mode: PhotoMode) {
         _browseOnline.value = false
@@ -1122,10 +1141,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _crop = MutableStateFlow<CropState>(CropState.Idle)
     val crop: StateFlow<CropState> = _crop.asStateFlow()
 
+    private var cropJob: kotlinx.coroutines.Job? = null
+
     /** Opens the crop editor for [image]: downloads the uncut picture (or uses the wallpaper offline). */
     fun openCrop(image: StoredImage) {
+        // Closed while another picture was still coming: that one must not turn up in the editor.
+        cropJob?.cancel()
         _crop.value = CropState.Loading
-        viewModelScope.launch {
+        cropJob = viewModelScope.launch {
             try {
                 val source = engine.editSource(image)
                 val preview = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -1142,6 +1165,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val sw = engine.outputWidth(preview.sourceWidth, preview.sourceHeight)
                 _crop.value = CropState.Ready(image, source, preview.bitmap, preview.sourceWidth, preview.sourceHeight, initial, sw, sh)
                 if (!source.fullPicture) say(tr("Няма връзка с източника – можеш само да приближиш в рамките на сегашния тапет."))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _crop.value = CropState.Error(e.message ?: tr("Снимката не може да се отвори"))
             }
@@ -1173,6 +1198,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun closeCrop() {
+        cropJob?.cancel()
         _crop.value = CropState.Idle
     }
 

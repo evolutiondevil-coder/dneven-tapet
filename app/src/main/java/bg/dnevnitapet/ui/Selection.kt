@@ -3,13 +3,12 @@ package bg.dnevnitapet.ui
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButtonColors
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -60,13 +59,24 @@ fun ChoiceChip(
     )
 }
 
+/** The app's switch: on = orange with a ✓ on its knob. [onCheckedChange] null = the whole row toggles it. */
 @Composable
-fun choiceRadioColors(): RadioButtonColors = RadioButtonDefaults.colors(selectedColor = SelectedOrange)
-
-@Composable
-fun choiceSwitchColors(): SwitchColors = SwitchDefaults.colors(
-    checkedThumbColor = Color.White,
-    checkedTrackColor = SelectedOrange,
-    checkedBorderColor = SelectedOrange,
-    checkedIconColor = SelectedOrange,
-)
+fun AppSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        thumbContent = if (checked) {
+            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+        } else {
+            null
+        },
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = SelectedOrange,
+            checkedBorderColor = SelectedOrange,
+            checkedIconColor = Color(0xFFB85F00),
+        ),
+    )
+}

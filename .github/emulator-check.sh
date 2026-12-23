@@ -177,9 +177,21 @@ tap "Още" && sleep 1 && tap "Информация за снимката" && s
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 tap "Настройки" && shot 05-settings 3
+# The sheets behind the tiles; the time is chosen on wheels and only kept with "Запази".
+tap "Колко често" && shot 05b-settings-often 3
+tap "Час на смяната" && shot 05c-settings-time 3 && tap "Отказ"
+sleep 1
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+tap "Къде да се слага" && shot 05d-settings-where 3
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 adb shell input swipe 540 1900 540 500 400; shot 06-settings-2 2
 adb shell input swipe 540 1900 540 500 400; shot 07-settings-3 2
 adb shell input swipe 540 1900 540 500 400; shot 08-settings-4 2
+tap "За приложението" && shot 08b-settings-about 3
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 tap "История" && shot 09-history 3
