@@ -398,8 +398,10 @@ private fun HeroCard(
                 modifier = Modifier.matchParentSize(),
             )
         }
-        // The texts stay readable over any picture.
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Black.copy(alpha = 0.34f), Color.Black.copy(alpha = 0.72f)))))
+        // The texts stay readable over any picture, also a bright or a busy one: darker on the left,
+        // where they are; the picture itself shows on the right.
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.72f), 0.5f to Color.Black.copy(alpha = 0.52f), 1f to Color.Black.copy(alpha = 0.18f))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.12f), 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.3f))))
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Автоматична смяна"), color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -421,7 +423,7 @@ private fun HeroCard(
 /** A see-through button over the picture; [dot] colours its icon's circle (null = plain). */
 @Composable
 private fun GlassChip(icon: ImageVector, dot: Color?, text: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.2f), contentColor = Color.White) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.16f), contentColor = Color.White) {
         Row(Modifier.padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(20.dp).clip(CircleShape).background(dot ?: Color.Transparent), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, tint = if (dot == null) Color.White else Color(0xFF10240F), modifier = Modifier.size(if (dot == null) 18.dp else 14.dp))

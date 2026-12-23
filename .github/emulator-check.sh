@@ -189,9 +189,13 @@ sleep 2
 adb shell input swipe 540 1900 540 500 400; shot 06-settings-2 2
 adb shell input swipe 540 1900 540 500 400; shot 07-settings-3 2
 adb shell input swipe 540 1900 540 500 400; shot 08-settings-4 2
-tap "За приложението" && shot 08b-settings-about 3
-adb shell input keyevent KEYCODE_BACK
-sleep 2
+adb shell input swipe 540 1900 540 500 400; sleep 2
+# (Back only when the sheet has really opened: one Back too many would leave the app.)
+if tap "За приложението"; then
+  shot 08b-settings-about 3
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+fi
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 tap "История" && shot 09-history 3
