@@ -350,7 +350,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                         R.drawable.ic_s_memory, Tint.INDIGO, tr("Памет"),
                         if (cache < 0) tr("Готови снимки: {0}", st.queue.size) else tr("{0} · готови снимки: {1}", Format.megabytes(cache), st.queue.size),
                     ) { page = SettingsPage.MEMORY }
-                    LinkRow(R.drawable.ic_s_language, Tint.BLUE, tr("Език") + " · Language", I18n.language.nativeName) { page = SettingsPage.LANGUAGE }
+                    LinkRow(R.drawable.ic_s_language, Tint.BLUE, languageTitle(), I18n.language.nativeName) { page = SettingsPage.LANGUAGE }
                     LinkRow(
                         R.drawable.ic_s_about, Tint.GRAY, tr("За приложението"),
                         tr("Версия {0}", BuildConfig.VERSION_NAME) + (newVersion?.let { tr(" · има нова {0}", it.version) } ?: ""),
@@ -489,5 +489,8 @@ internal fun SettingsPage.title(): String = when (this) {
     SettingsPage.RELIABILITY -> tr("Надеждна работа на заден план")
     SettingsPage.MEMORY -> tr("Памет")
     SettingsPage.ABOUT -> tr("За приложението")
-    SettingsPage.LANGUAGE -> tr("Език") + " · Language"
+    SettingsPage.LANGUAGE -> languageTitle()
 }
+
+/** In both languages, so it is found also by someone who does not read the current one. */
+private fun languageTitle(): String = if (I18n.language == AppLanguage.EN) "Language · Език" else "Език · Language"
