@@ -29,6 +29,7 @@ class ArtTextTest {
         assertEquals("The Milkmaid", ArtText.titleFromHtml("<b>Dutch: Het melkmeisje</b><br><b>English:</b> <i>The Milkmaid</i>"))
         assertEquals("Het melkmeisje", ArtText.titleFromHtml("<b>Dutch:</b> <i>Het melkmeisje</i>"))
         assertEquals("The Starry Night", ArtText.titleFromHtml("<i>The <b>Starry</b> Night</i>"))
+        assertEquals("The Kiss (Der Kuß)", ArtText.titleFromHtml("<div class=\"fn\">\n<div style=\"font-weight:bold;display:inline-block;\">The Kiss (Der Kuß)</div></div>"))
         // A colon in a real title is not a language.
         assertEquals("Venice: The Dogana", ArtText.titleFromHtml("Venice: The Dogana"))
         // Kept from an earlier version, cut in the middle of the machine text.

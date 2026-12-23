@@ -336,7 +336,7 @@ echo "== raw titles of paintings"
 curl -s -m 30 -A "wallpaper-app-check/1.0" -G "https://commons.wikimedia.org/w/api.php" \
   --data "action=query&format=json&formatversion=2&redirects=1&prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=ObjectName&iiextmetadatalanguage=en" \
   --data-urlencode "titles=File:Sandro Botticelli - La nascita di Venere - Google Art Project - edited.jpg|File:Johannes Vermeer - Het melkmeisje - Google Art Project.jpg|File:The Kiss - Gustav Klimt - Google Cultural Institute.jpg|File:Rembrandt van Rijn-De Nachtwacht-1642.jpg|File:Vincent van Gogh - De slaapkamer - Google Art Project.jpg|File:Tsunami by hokusai 19th century.jpg" \
-  | jq -r '.query.pages[]? | "raw title: \(.title) => \(.imageinfo[0].extmetadata.ObjectName.value | tojson)"' || true
+  | jq -r '.query.pages[]? | "raw title: \(.title) => \(.imageinfo[0].extmetadata | if type == "object" then .ObjectName.value else null end | tojson)"' || true
 
 # "Пауза за изкуство" (a test-build switch opens it at once): the first painting asks whether more should come.
 adb shell am start -S -W -n bg.dnevnitapet/.ui.MainActivity --ez debugArt true > /dev/null

@@ -43,6 +43,12 @@ class CommonsArtParserTest {
         assertEquals("https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Small_portrait.jpg/1280px-Small_portrait.jpg", small.imageUrl)
         assertEquals("De slaapkamer", CommonsArtParser.nameFromFile("File:Vincent van Gogh - De slaapkamer - Google Art Project.jpg", "Vincent van Gogh"))
         assertEquals("Girl with a Pearl Earring", CommonsArtParser.nameFromFile("File:1665 Girl with a Pearl Earring.jpg", ""))
+        // The "title" is only the file's name.
+        val named = CommonsArtParser.parse(
+            json.replace("File:Vincent van Gogh - The Starry Night - Google Art Project.jpg", "File:Vincent van Gogh - De slaapkamer - Google Art Project.jpg")
+                .replace("\"ObjectName\":{\"value\":\"The Starry Night\"}", "\"ObjectName\":{\"value\":\"Vincent van Gogh - De slaapkamer - Google Art Project\"}"),
+        ).first[0]
+        assertEquals("De slaapkamer", named.title)
         val c = starry.candidate()
         assertTrue(c.key.startsWith("art:"))
         assertEquals(listOf(3840, 1280), c.variants.map { it.width })

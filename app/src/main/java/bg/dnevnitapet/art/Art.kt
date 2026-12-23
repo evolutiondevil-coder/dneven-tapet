@@ -143,9 +143,12 @@ object CommonsArtParser {
             val screen = full.replace(px, "/1280px-")
             val artist = Text.clip(value("Artist").lineSequence().firstOrNull().orEmpty().substringBefore(" (").trim(), 80)
             val fileName = nameFromFile(title, artist)
+            // Sometimes the "title" is only the name of the file ("Vincent van Gogh - De slaapkamer - Google Art Project").
+            val objectName = meta.child("ObjectName").str("value").orEmpty()
+                .takeIf { Text.stripHtml(it).replace('_', ' ') != title.removePrefix("File:").substringBeforeLast('.') }.orEmpty()
             Artwork(
                 id = title,
-                title = Text.clip(ArtText.titleFromHtml(meta.child("ObjectName").str("value").orEmpty()).ifBlank { fileName }, 120),
+                title = Text.clip(ArtText.titleFromHtml(objectName).ifBlank { fileName }, 120),
                 artist = artist,
                 date = Text.clip(value("DateTimeOriginal").lineSequence().firstOrNull().orEmpty(), 40),
                 imageUrl = screen,
