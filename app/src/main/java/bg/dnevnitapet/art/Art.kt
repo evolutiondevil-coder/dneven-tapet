@@ -145,7 +145,7 @@ object CommonsArtParser {
             val fileName = nameFromFile(title, artist)
             Artwork(
                 id = title,
-                title = Text.clip(value("ObjectName").lineSequence().firstOrNull().orEmpty().ifBlank { fileName }, 120),
+                title = Text.clip(ArtText.titleFromHtml(meta.child("ObjectName").str("value").orEmpty()).ifBlank { fileName }, 120),
                 artist = artist,
                 date = Text.clip(value("DateTimeOriginal").lineSequence().firstOrNull().orEmpty(), 40),
                 imageUrl = screen,
@@ -187,6 +187,8 @@ data class ArtState(
     val cont: String? = null,
     /** The famous paintings were fetched (they come first). */
     val famousDone: Boolean = false,
+    /** The titles come from [ArtText.titleFromHtml]; false for paintings kept from before it. */
+    val cleanTitles: Boolean = false,
     /** Paintings whose picture Wikimedia does not give (a few giant files): never offered again. */
     val broken: List<String> = emptyList(),
 )
@@ -201,13 +203,14 @@ class ArtCollection(context: Context, private val http: Http, background: Corout
         store.ready()
         var st = store.value
         var tries = 0
-        if (!st.famousDone) {
+        if (!st.famousDone || !st.cleanTitles) {
             val famous = runCatching {
                 CommonsArtParser.famous.chunked(25).flatMap { CommonsArtParser.parse(http.getText(CommonsArtParser.titlesUrl(it))).first }
             }.getOrNull()
             if (famous != null) {
                 st = store.update { s ->
-                    s.copy(pool = famous.shuffled().filter { it.id !in s.broken } + s.pool.filter { p -> famous.none { it.id == p.id } }, famousDone = true)
+                    val others = s.pool.filter { p -> famous.none { it.id == p.id } && !ArtText.mixed(p.title) }
+                    s.copy(pool = famous.shuffled().filter { it.id !in s.broken } + others, famousDone = true, cleanTitles = true)
                 }
             }
         }

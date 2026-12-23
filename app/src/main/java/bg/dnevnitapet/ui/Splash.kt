@@ -37,6 +37,10 @@ import bg.dnevnitapet.R
 import bg.dnevnitapet.i18n.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** The longest the opening waits for the first picture. */
+private const val PICTURE_WAIT_MS = 1500L
 
 /**
  * The app starts. The round logo rests on colour that continues it – one time its own colours
@@ -48,6 +52,7 @@ import kotlinx.coroutines.launch
 fun SplashLogo(
     sunset: Boolean,
     anchor: () -> androidx.compose.ui.geometry.Rect?,
+    ready: suspend () -> Unit,
     onPhase: (MainViewModel.SplashPhase) -> Unit,
     onFinished: () -> Unit,
 ) {
@@ -60,6 +65,9 @@ fun SplashLogo(
     LaunchedEffect(Unit) {
         launch { appear.animateTo(1f, tween(350)) }
         breathe.animateTo(1f, tween(900, easing = EaseInOutSine))
+        // A slow phone may still be reading the picture: the logo rests a little longer, so the
+        // colour never opens onto a black screen. Usually it is there already.
+        withTimeoutOrNull(PICTURE_WAIT_MS) { ready() }
         onPhase(MainViewModel.SplashPhase.REVEAL)
         // The bar fades in while the logo is still on its way, so it is all there when the logo lands.
         launch {

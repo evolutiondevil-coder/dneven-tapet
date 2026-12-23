@@ -317,11 +317,14 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                     model = ImageRequest.Builder(context).data(File(item.file)).build(),
                     contentDescription = item.candidate.title,
                     contentScale = ContentScale.Crop,
+                    onSuccess = { if (p == pagerState.currentPage) vm.firstPictureShown() },
+                    onError = { if (p == pagerState.currentPage) vm.firstPictureShown() },
                     modifier = Modifier.fillMaxSize().pointerInput(Unit) {
                         detectTapGestures(onTap = { immersive = !immersive })
                     },
                 )
             } else {
+                LaunchedEffect(Unit) { vm.firstPictureShown() }
                 EndPage(
                     loading = loadingMore || busy,
                     onboarded = settings.onboarded,

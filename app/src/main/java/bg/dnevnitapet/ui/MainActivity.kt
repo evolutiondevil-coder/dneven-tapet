@@ -209,6 +209,7 @@ class MainActivity : ComponentActivity() {
                     SplashLogo(
                         sunset = vm.splashSunset,
                         anchor = { vm.logoAnchor.value },
+                        ready = vm::awaitFirstPicture,
                         onPhase = vm::splashPhase,
                         onFinished = { splashShown = false },
                     )

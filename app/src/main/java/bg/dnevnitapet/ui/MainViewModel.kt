@@ -15,12 +15,13 @@ import bg.dnevnitapet.wallpaper.Trigger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -639,6 +640,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setLogoAnchor(r: androidx.compose.ui.geometry.Rect) {
         if (r.width > 0f && _logoAnchor.value != r) _logoAnchor.value = r
+    }
+
+    /** The main screen shows its first picture (or has none to show): the colour may open onto it. */
+    private val _firstPicture = MutableStateFlow(false)
+
+    fun firstPictureShown() {
+        _firstPicture.value = true
+    }
+
+    suspend fun awaitFirstPicture() {
+        _firstPicture.first { it }
     }
 
     fun splashPhase(phase: SplashPhase) {
