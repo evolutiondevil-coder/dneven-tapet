@@ -11,6 +11,7 @@ import bg.dnevnitapet.model.StoredImage
 import bg.dnevnitapet.sources.label
 import bg.dnevnitapet.wallpaper.ChangeResult
 import bg.dnevnitapet.wallpaper.MyPhotos
+import bg.dnevnitapet.wallpaper.OpeningPicture
 import bg.dnevnitapet.wallpaper.Trigger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -599,6 +600,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeWhatsNew() {
         _whatsNew.value = emptyList()
+        if (meetAfterNews) {
+            meetAfterNews = false
+            _entrance.value = Entrance(System.currentTimeMillis(), tr("Приятно ми е"))
+        }
         viewModelScope.launch { graph.settings.update { it.copy(lastSeenVersion = bg.dnevnitapet.BuildConfig.VERSION_NAME) } }
     }
 
@@ -614,6 +619,87 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _entrance = MutableStateFlow<Entrance?>(null)
     val entrance: StateFlow<Entrance?> = _entrance.asStateFlow()
     private var lastPhrase: String? = null
+
+    // ---------------------------------------------------------------- the user's name
+
+    /** The name was given just before "Какво ново": "Приятно ми е" follows when that closes. */
+    private var meetAfterNews = false
+
+    /** The answer to "Как се казваш?" (blank = skipped). Asked once; Настройки can change it later. */
+    fun answerName(raw: String) {
+        viewModelScope.launch {
+            val name = PersonName.clean(raw)
+            graph.settings.update { it.copy(userName = name, nameAsked = true) }
+            // At the very first start the welcome pages follow.
+            if (!settings.value.onboarded) return@launch
+            // What waited for the answer: "Какво ново" after an update, or the first greeting of the day.
+            checkWelcome()
+            when {
+                _whatsNew.value.isNotEmpty() -> meetAfterNews = name.isNotEmpty()
+                _greeting.value == null -> _entrance.value = Entrance(System.currentTimeMillis(), if (name.isEmpty()) "" else tr("Приятно ми е"))
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the picture of an opening
+
+    /** The picture this opening began with ("За теб"); null: the current wallpaper. */
+    private val _openingPicture = MutableStateFlow<StoredImage?>(null)
+    val openingPicture: StateFlow<StoredImage?> = _openingPicture.asStateFlow()
+
+    /** Back after a while: this picture softly takes the place of the one left on the screen. */
+    private val _arriving = MutableStateFlow<StoredImage?>(null)
+    val arriving: StateFlow<StoredImage?> = _arriving.asStateFlow()
+
+    fun arrived() {
+        _arriving.value = null
+    }
+
+    private var startKey: String? = null
+
+    /** Once after a start: the picture the gallery begins with. */
+    fun takeStartKey(): String? = startKey.also { startKey = null }
+
+    /** Pictures seen in the app, the latest at the end (kept between the starts). */
+    private var shownKeys: List<String> = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
+        .getString("shown_keys", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+
+    private fun rememberShown(key: String) {
+        if (shownKeys.lastOrNull() == key) return
+        shownKeys = OpeningPicture.remember(shownKeys, key)
+        getApplication<Application>().getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
+            .edit().putString("shown_keys", shownKeys.joinToString("\n")).apply()
+    }
+
+    /**
+     * A new opening begins with a different picture, also while the wallpaper is held. Only what the
+     * main screen shows changes: the phone's wallpaper stays until "Избери".
+     */
+    private fun beginWithOtherPicture(start: Boolean) {
+        val s = settings.value
+        val st = library.value
+        val other = if (!s.onboarded || !s.openOther) {
+            null
+        } else {
+            val upcoming = upcomingPictures(st, s, online = false)
+            val all = upcoming + st.history
+            OpeningPicture.pick(
+                upcoming.map { it.key }, st.history.map { it.key },
+                avoid = setOfNotNull(st.current?.key, lastViewedKey ?: shownKeys.lastOrNull()), shown = shownKeys,
+            )?.let { key -> all.firstOrNull { it.key == key } }
+        }
+        bg.dnevnitapet.util.Diag.i("opening picture ${other?.key} (current=${st.current?.key})")
+        _openingPicture.value = other
+        _previewKey.value = other?.key
+        if (other == null) {
+            if (!start) scrollTo(st.current?.key)
+            return
+        }
+        // The prepared pictures are not tidied up while they are looked at.
+        engine.lastBrowseAt = System.currentTimeMillis()
+        rememberShown(other.key)
+        if (start) startKey = other.key else _arriving.value = other
+    }
     private var resumedBefore = false
 
     /**
@@ -665,7 +751,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!settings.value.onboarded) return
         val prefs = getApplication<Application>().getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (now - prefs.getLong("fresh_at", 0L) < FRESH_GAP_MS) return
+        // Sooner when the prepared pictures have all been seen: the next opening needs a new one.
+        val unseen = OpeningPicture.fresh(library.value.queue.map { it.key }, shownKeys)
+        val gap = if (settings.value.openOther && unseen < FRESH_UNSEEN) FRESH_MIN_GAP_MS else FRESH_GAP_MS
+        if (now - prefs.getLong("fresh_at", 0L) < gap) return
         prefs.edit().putLong("fresh_at", now).apply()
         graph.appScope.launch { runCatching { engine.addFresh(forBrowsing = onlineView()) } }
     }
@@ -678,7 +767,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun checkEntrance() {
         val now = System.currentTimeMillis()
         val s = settings.value
-        if (!s.onboarded || _greeting.value != null || _whatsNew.value.isNotEmpty()) return
+        if (!s.onboarded || !s.nameAsked || _greeting.value != null || _whatsNew.value.isNotEmpty()) return
         val phrase = Greeting.openPhrase(java.time.LocalDateTime.now(), lastPhrase)
         lastPhrase = phrase
         _entrance.value = Entrance(now, phrase)
@@ -687,7 +776,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** After an update "Какво ново" (once); otherwise, on the first opening of the day, the greeting. */
     private fun checkWelcome() {
         val s = settings.value
-        if (!s.onboarded || _whatsNew.value.isNotEmpty() || _greeting.value != null) return
+        // (First "Как се казваш?", then everything else.)
+        if (!s.onboarded || !s.nameAsked || _whatsNew.value.isNotEmpty() || _greeting.value != null) return
         val today = java.time.LocalDate.now().toString()
         val version = bg.dnevnitapet.BuildConfig.VERSION_NAME
         if (bg.dnevnitapet.update.Versions.parse(version) != null && s.lastSeenVersion != version) {
@@ -706,21 +796,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (s.greetedDay == today) return
         viewModelScope.launch { graph.settings.update { it.copy(greetedDay = today) } }
-        val current = library.value.current
+        val shown = _openingPicture.value ?: library.value.current
         // (The translations are read in the background at a start: the picture's title follows when they are there.)
         viewModelScope.launch {
             graph.stories.loaded()
-            _greeting.value = _greeting.value?.copy(line = greetingLine(current))
+            _greeting.value = _greeting.value?.copy(line = greetingLine(shown))
         }
         _greeting.value = GreetingInfo(
             greeting = Greeting.phrase(java.time.LocalTime.now().hour),
             date = Greeting.date(java.time.LocalDate.now()),
-            line = greetingLine(current),
+            line = greetingLine(shown),
         )
     }
 
+    /** About the picture behind the greeting: the one this opening began with, or the wallpaper. */
     private fun greetingLine(current: StoredImage?): String = when {
         current == null -> tr("Днес ще ти сложа нова снимка.")
+        current.key != library.value.current?.key ->
+            if (MyPhotos.isMine(current.key)) tr("Виж една от твоите снимки.")
+            else tr("Виж тази снимка от {0}:\n{1}", bg.dnevnitapet.sources.SourceRegistry.name(current.candidate.sourceId), graph.stories.title(current.candidate))
         MyPhotos.isMine(current.key) -> tr("Днешният ти тапет е твоя снимка.")
         else -> tr("Днешният ти тапет е от {0}:\n{1}", bg.dnevnitapet.sources.SourceRegistry.name(current.candidate.sourceId), graph.stories.title(current.candidate))
     }
@@ -728,8 +822,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Called when the app comes to the foreground: catch up on a missed change, refill the queue. */
     fun onResume() {
         // Start, or back in the app after a while: a new opening.
-        val opened = !resumedBefore || (pausedAt > 0 && System.currentTimeMillis() - pausedAt > OPEN_GAP_MS)
+        val start = !resumedBefore
+        val away = if (pausedAt > 0) System.currentTimeMillis() - pausedAt else 0L
+        val opened = start || away > OPEN_GAP_MS
         resumedBefore = true
+        // A start, or back after a while: another picture to begin with.
+        if (start || away > NEW_PICTURE_GAP_MS) {
+            _browseOnline.value = false
+            beginWithOtherPicture(start)
+        }
         checkWelcome()
         if (opened) {
             artShownThisOpening = false
@@ -751,12 +852,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             installAfterPermission = false
             installUpdate()
         }
-        // Back after a while: start again from the current wallpaper.
-        if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 2 * 60_000L) {
-            _previewKey.value = null
-            _browseOnline.value = false
-            scrollTo(library.value.current?.key)
-        }
         graph.appScope.launch { scheduler.runIfDue(allowDownload = false) }
     }
 
@@ -769,16 +864,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * changes will use them (internet pictures, own photos, or both taking turns).
      */
     fun browseList(st: LibraryState = library.value, s: Settings = settings.value, online: Boolean = _browseOnline.value): List<StoredImage> {
+        return MyPhotos.browseOrder(st.history, st.current, upcomingPictures(st, s, online)) { it.key }
+    }
+
+    /** What comes after the current wallpaper. */
+    private fun upcomingPictures(st: LibraryState, s: Settings, online: Boolean): List<StoredImage> {
         // (Only internet pictures in use: the own photos' files are not looked up at all.)
         val mine = if (s.photoMode == PhotoMode.ONLINE) emptyList() else engine.upcomingMine(st)
-        val upcoming = MyPhotos.upcomingShown(s.photoMode, st.queue, mine, MyPhotos.isMine(st.current?.key), online)
-        return MyPhotos.browseOrder(st.history, st.current, upcoming) { it.key }
+        return MyPhotos.upcomingShown(s.photoMode, st.queue, mine, MyPhotos.isMine(st.current?.key), online)
     }
 
     /** The picture the user swiped to (the current wallpaper counts as "no preview"). */
     fun setPreview(key: String) {
         bg.dnevnitapet.util.Diag.i("preview -> $key (current=${library.value.current?.key})")
         _previewKey.value = if (key == library.value.current?.key) null else key
+        rememberShown(key)
         countViewed(key)
         // Close to the end of the prepared pictures: get the next ones ready in the background,
         // so swiping on stays smooth.
@@ -1226,6 +1326,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         /** New pictures at an opening at most this often. */
         private const val FRESH_GAP_MS = 3 * 3_600_000L
+
+        /** With fewer prepared pictures than this that were not seen yet, new ones come sooner … */
+        private const val FRESH_UNSEEN = 2
+
+        /** … but not at every one of several openings in a row. */
+        private const val FRESH_MIN_GAP_MS = 5 * 60_000L
+
+        /** Away for longer than this: the main screen begins with another picture. */
+        private const val NEW_PICTURE_GAP_MS = 2 * 60_000L
 
         /** Back in the app after at least this long counts as a new opening (the entrance plays). */
         private const val OPEN_GAP_MS = 20_000L

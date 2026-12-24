@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -264,9 +265,35 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
     }
     // Pager → ViewModel: the picture the user swiped to.
     LaunchedEffect(pagerState) {
+        // A start begins with the picture chosen for it, whatever page Android remembers from before.
+        vm.takeStartKey()?.let { key ->
+            val start = latestList.indexOfFirst { it.key == key }
+            if (start >= 0 && start != pagerState.currentPage) pagerState.scrollToPage(start)
+        }
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val item = latestList.getOrNull(page)
             if (item != null) vm.setPreview(item.key) else if (onboarded) vm.loadMore()
+        }
+    }
+
+    // Back after a while: another picture comes up softly over the one left on the screen; when it
+    // is all there, the gallery moves to it underneath.
+    val arriving by vm.arriving.collectAsStateWithLifecycle()
+    val arriveAlpha = remember { Animatable(0f) }
+    var arrivingLoaded by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(arriving?.key) {
+        val key = arriving?.key ?: return@LaunchedEffect
+        try {
+            withTimeoutOrNull(2_000) { snapshotFlow { arrivingLoaded }.first { it == key } }
+            arriveAlpha.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
+            val target = latestList.indexOfFirst { it.key == key }
+            if (target >= 0) pagerState.scrollToPage(target)
+            // The gallery draws it from the memory in the meantime.
+            delay(250)
+        } finally {
+            withContext(NonCancellable) { arriveAlpha.snapTo(0f) }
+            arrivingLoaded = null
+            vm.arrived()
         }
     }
 
@@ -292,10 +319,13 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
     // Pages after the current wallpaper are the upcoming ones; before it, the history.
     val currentIndex = list.indexOfFirst { it.key == current?.key }
     val historyCount = st.history.size
+    val openingPicture by vm.openingPicture.collectAsStateWithLifecycle()
     val upcomingNumber = page - (if (currentIndex >= 0) currentIndex else historyCount - 1)
     val position = when {
         shown == null -> ""
         isCurrent -> if (shownIsMine) tr("Сегашният ти тапет · моя снимка") else tr("Сегашният ти тапет")
+        // The picture this opening began with.
+        shown.key == openingPicture?.key -> tr("За теб")
         page < historyCount -> tr("От историята · ") + Format.moment(shown.shownAt)
         onlineView -> tr("От интернет · {0}", upcomingNumber)
         else -> tr("Предстояща {0}", upcomingNumber) + if (shownIsMine) tr(" · моя снимка") else ""
@@ -334,6 +364,20 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                     onAddPhotos = pickPhotos,
                 )
             }
+        }
+        arriving?.let { a ->
+            AsyncImage(
+                model = remember(a.key) { ImageRequest.Builder(context).data(File(a.file)).crossfade(false).build() },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onSuccess = { arrivingLoaded = a.key },
+                onError = { arrivingLoaded = a.key },
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    alpha = arriveAlpha.value
+                    scaleX = pictureScale.value
+                    scaleY = pictureScale.value
+                },
+            )
         }
 
         AnimatedVisibility(visible = !immersive, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
@@ -377,7 +421,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(32.dp)
                                     // Where the start-up logo lands: its exact place and size on the screen.
-                                    .onGloballyPositioned { vm.setLogoAnchor(it.boundsInRoot()) }
+                                    .onGloballyPositioned { if (settings.nameAsked) vm.setLogoAnchor(it.boundsInRoot()) }
                                     // Hidden while the flying logo is on its way; it shows in the same frame it lands.
                                     .graphicsLayer { alpha = if (splashPhase == MainViewModel.SplashPhase.DONE) 1f else 0f }
                                     .clip(CircleShape),
@@ -640,13 +684,9 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
             )
         }
         if (phraseAlpha.value > 0f && phrase.isNotEmpty()) {
-            Text(
-                phrase,
-                color = Color.White,
-                style = MaterialTheme.typography.displaySmall.copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 16f)),
-                fontWeight = FontWeight.Light,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp).padding(bottom = 80.dp)
+            GreetingText(
+                phrase, settings.userName, TextAlign.Center,
+                Modifier.align(Alignment.Center).padding(horizontal = 24.dp).padding(bottom = 80.dp)
                     .graphicsLayer { alpha = phraseAlpha.value },
             )
         }
@@ -682,6 +722,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                 val cur = st.current
                 val next = vm.nextPlanned()
                 TodayInfo(
+                    name = settings.userName,
                     currentTitle = cur?.let { StoryText.title(it.candidate, translations.entries) },
                     currentSource = cur?.let { SourceRegistry.name(it.candidate.sourceId) }.orEmpty(),
                     currentFile = cur?.file?.takeIf { java.io.File(it).exists() },
@@ -722,7 +763,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
         // "Пауза за изкуство" after every 30 pictures browsed.
         val artShow by vm.art.collectAsStateWithLifecycle()
         AnimatedVisibility(visible = artShow != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-            artShow?.let { a -> ArtBreak(a, busy, onApply = { vm.applyArt(a) }, onClose = vm::closeArt, onAnswer = vm::answerArt) }
+            artShow?.let { a -> ArtBreak(a, settings.userName, busy, onApply = { vm.applyArt(a) }, onClose = vm::closeArt, onAnswer = vm::answerArt) }
         }
 
         // First start: four short pages about the app.
@@ -732,15 +773,24 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                 LanguagePicker(suggested = bg.dnevnitapet.i18n.I18n.language) { lang ->
                     context.findActivity()?.let { vm.setLanguage(lang, it) }
                 }
-            } else {
-                WelcomeScreen(unrestricted, busy, onAllow = { Power.requestUnrestricted(context) }, onStart = vm::startOnboarding)
+            } else if (settings.nameAsked) {
+                WelcomeScreen(settings.userName, unrestricted, busy, onAllow = { Power.requestUnrestricted(context) }, onStart = vm::startOnboarding)
             }
+        }
+        // "Как се казваш?": once, after the language or – for those who already use the app – at a start.
+        val askName = !settings.nameAsked && (settings.onboarded || settings.language.isNotBlank())
+        AnimatedVisibility(visible = askName, enter = EnterTransition.None, exit = fadeOut(tween(450)), modifier = Modifier.fillMaxSize()) {
+            NameScreen(
+                logoVisible = splashPhase == MainViewModel.SplashPhase.DONE,
+                onLogoPlaced = { if (askName) vm.setLogoAnchor(it) },
+                onDone = vm::answerName,
+            )
         }
         // First opening of the day: "Добро утро" and today's picture.
         val greeting by vm.greeting.collectAsStateWithLifecycle()
         AnimatedVisibility(visible = greeting != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             val g = greeting
-            if (g != null) DailyGreeting(g.greeting, g.date, g.line, onDone = vm::closeGreeting)
+            if (g != null) DailyGreeting(g.greeting, settings.userName, g.date, g.line, onDone = vm::closeGreeting)
         }
     }
 
@@ -749,6 +799,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
     if (whatsNew.isNotEmpty() && settings.onboarded) {
         WhatsNewSheet(
             bg.dnevnitapet.BuildConfig.VERSION_NAME,
+            settings.userName,
             whatsNew,
             onOpenSettings = {
                 vm.closeWhatsNew()

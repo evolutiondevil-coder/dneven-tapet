@@ -676,5 +676,20 @@
  "готови": "ready",
  "заети": "used",
  "⚠ 1 нещо за настройка": "⚠ 1 thing to set up",
- "⚠ {0} неща за настройка": "⚠ {0} things to set up"
+ "⚠ {0} неща за настройка": "⚠ {0} things to set up",
+ "Как се казваш?": "What's your name?",
+ "Само първото име, за да те поздравявам.": "Just your first name, so I can greet you.",
+ "Твоето име": "Your name",
+ "Така ще те поздравявам:": "This is how I will greet you:",
+ "Напиши го така, както искаш да те наричам.\nОстава само в твоя телефон.": "Write it the way you want me to call you.\nIt stays only on your phone.",
+ "Приятно ми е": "Nice to meet you",
+ "Приятно ми е, {0}!": "Nice to meet you, {0}!",
+ "{0}, да показвам ли картина на всеки 30 разгледани снимки?": "{0}, show a painting every 30 pictures you browse?",
+ "За теб": "For you",
+ "Виж една от твоите снимки.": "Have a look at one of your photos.",
+ "Виж тази снимка от {0}:\n{1}": "Have a look at this picture from {0}:\n{1}",
+ "Друга снимка при отваряне": "Another picture at opening",
+ "Само в приложението – тапетът на телефона остава същият": "Only in the app – the phone's wallpaper stays the same",
+ "Кажи ми как да те наричам": "Tell me what to call you",
+ "Премахни името": "Remove the name"
 }

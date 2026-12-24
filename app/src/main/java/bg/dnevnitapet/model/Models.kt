@@ -199,6 +199,12 @@ data class Settings(
     /** The first painting asked "show more?"; after that they come only when the answer was yes. */
     val artBreaksAsked: Boolean = false,
     val artBreaksAgreed: Boolean = false,
+    /** The first name, for the greetings ("" = not given). It stays on the phone. */
+    val userName: String = "",
+    /** "Как се казваш?" was asked (also when it was skipped). */
+    val nameAsked: Boolean = false,
+    /** The app opens with a different picture every time; the phone's wallpaper stays as it is. */
+    val openOther: Boolean = true,
     /** Every opening of the app: the picture settles in and a short phrase appears ("Здравей отново"). */
     val openGreeting: Boolean = true,
     val frequency: FrequencyMode = FrequencyMode.DAILY,

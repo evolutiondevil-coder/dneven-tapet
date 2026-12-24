@@ -66,6 +66,7 @@ import bg.dnevnitapet.i18n.tr
 @Composable
 fun ArtBreak(
     show: MainViewModel.ArtShow,
+    name: String,
     busy: Boolean,
     onApply: () -> Unit,
     onClose: () -> Unit,
@@ -171,7 +172,8 @@ fun ArtBreak(
                 Surface(shape = RoundedCornerShape(22.dp), color = Color.White.copy(alpha = 0.07f), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            tr("Да показвам ли картина на всеки 30 разгледани снимки?"),
+                            if (name.isBlank()) tr("Да показвам ли картина на всеки 30 разгледани снимки?")
+                            else tr("{0}, да показвам ли картина на всеки 30 разгледани снимки?", name),
                             color = Color.White,
                             style = MaterialTheme.typography.titleSmall,
                             textAlign = TextAlign.Center,

@@ -218,8 +218,10 @@ class MainActivity : ComponentActivity() {
                 val release by vm.updateAvailable.collectAsStateWithLifecycle()
                 val dismissed by vm.updatePromptDismissed.collectAsStateWithLifecycle()
                 val updateState by vm.updateState.collectAsStateWithLifecycle()
+                val now by vm.settings.collectAsStateWithLifecycle()
                 release?.let { r ->
-                    if (!dismissed && screen != Screen.CROP && !splash) {
+                    // (Not over "Как се казваш?": one question at a time.)
+                    if (!dismissed && screen != Screen.CROP && !splash && now.nameAsked) {
                         UpdateDialog(
                             r,
                             downloading = updateState == MainViewModel.UpdateState.Downloading,

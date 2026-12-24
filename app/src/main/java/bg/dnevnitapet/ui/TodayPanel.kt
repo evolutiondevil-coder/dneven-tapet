@@ -69,6 +69,8 @@ import kotlinx.coroutines.delay
 
 /** What the "Днес" / "Моят дневник" panel shows (worked out by the caller). */
 class TodayInfo(
+    /** The user's first name ("" = not given). */
+    val name: String,
     val currentTitle: String?,
     val currentSource: String,
     /** The current wallpaper's picture (for the small photo), or null. */
@@ -151,7 +153,7 @@ private fun TodayPage(info: TodayInfo, onStory: () -> Unit, onWork: () -> Unit) 
         Spacer(Modifier.width(12.dp))
         Column {
             Text(Greeting.date(LocalDate.now()), style = MaterialTheme.typography.bodySmall, color = Muted)
-            Text(Greeting.phrase(LocalTime.now().hour), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(Greeting.named(Greeting.phrase(LocalTime.now().hour), info.name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
     }
     WorkRow(info.work, onWork)

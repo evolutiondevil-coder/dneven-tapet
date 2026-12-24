@@ -49,21 +49,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bg.dnevnitapet.R
+import bg.dnevnitapet.i18n.tr
 import bg.dnevnitapet.update.ReleaseNotes
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import bg.dnevnitapet.i18n.tr
+import kotlinx.coroutines.launch
 
 /** Words of the daily greeting. Pure logic, unit-tested. */
 object Greeting {
@@ -72,6 +77,9 @@ object Greeting {
         in 12..17 -> tr("Добър ден")
         else -> tr("Добър вечер")
     }
+
+    /** "Добър ден" → "Добър ден, Иван" (just the phrase when there is no name). */
+    fun named(phrase: String, name: String): String = if (name.isBlank()) phrase else "$phrase, $name"
 
     /** "Петък, 20 ноември". */
     fun date(day: LocalDate): String =
@@ -131,7 +139,7 @@ private val pages = listOf(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WelcomeScreen(unrestricted: Boolean, busy: Boolean, onAllow: () -> Unit, onStart: () -> Unit) {
+fun WelcomeScreen(name: String, unrestricted: Boolean, busy: Boolean, onAllow: () -> Unit, onStart: () -> Unit) {
     val pager = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     val last = pages.lastIndex
@@ -176,6 +184,9 @@ fun WelcomeScreen(unrestricted: Boolean, busy: Boolean, onAllow: () -> Unit, onS
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(tr("Стъпка {0} от {1}", i + 1, pages.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (i == 0 && name.isNotBlank()) {
+                        Text(tr("Приятно ми е, {0}!", name), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     }
                     Text(page.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text(page.text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -224,7 +235,7 @@ fun WelcomeScreen(unrestricted: Boolean, busy: Boolean, onAllow: () -> Unit, onS
 /** Once after every update: what is new in this version. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WhatsNewSheet(version: String, items: List<ReleaseNotes.Item>, onOpenSettings: () -> Unit, onDone: () -> Unit) {
+fun WhatsNewSheet(version: String, name: String, items: List<ReleaseNotes.Item>, onOpenSettings: () -> Unit, onDone: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 20.dp),
@@ -239,7 +250,7 @@ fun WhatsNewSheet(version: String, items: List<ReleaseNotes.Item>, onOpenSetting
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(tr("Обновено до версия {0}", version), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text(tr("Какво ново"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(Greeting.named(tr("Какво ново"), name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
             }
             items.forEach { item ->
@@ -265,7 +276,7 @@ fun WhatsNewSheet(version: String, items: List<ReleaseNotes.Item>, onOpenSetting
  * A tap closes it earlier.
  */
 @Composable
-fun DailyGreeting(greeting: String, date: String, wallpaperLine: String, onDone: () -> Unit) {
+fun DailyGreeting(greeting: String, name: String, date: String, wallpaperLine: String, onDone: () -> Unit) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         progress.animateTo(1f, tween(durationMillis = 2400, easing = LinearEasing))
@@ -281,7 +292,7 @@ fun DailyGreeting(greeting: String, date: String, wallpaperLine: String, onDone:
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(date, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleSmall)
-            Text(greeting, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Light)
+            GreetingText(greeting, name, TextAlign.Start)
             Text(wallpaperLine, color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodyLarge)
         }
         Column(
@@ -297,5 +308,29 @@ fun DailyGreeting(greeting: String, date: String, wallpaperLine: String, onDone:
             )
             TextButton(onClick = onDone) { Text(tr("Докосни, за да продължиш"), color = Color.White.copy(alpha = 0.85f)) }
         }
+    }
+}
+
+/** A greeting over the picture: the phrase light, and under it the name, large – it is what matters. */
+@Composable
+internal fun GreetingText(phrase: String, name: String, align: TextAlign, modifier: Modifier = Modifier) {
+    val shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 16f)
+    if (name.isBlank()) {
+        Text(phrase, color = Color.White, style = MaterialTheme.typography.displaySmall.copy(shadow = shadow), fontWeight = FontWeight.Light, textAlign = align, modifier = modifier)
+        return
+    }
+    Column(
+        // Read out as one sentence.
+        modifier.clearAndSetSemantics { contentDescription = Greeting.named(phrase, name) },
+        horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
+        Text("$phrase,", color = Color.White, style = MaterialTheme.typography.headlineMedium.copy(shadow = shadow), fontWeight = FontWeight.Light, textAlign = align)
+        // A long name still fits on one line.
+        val size = when {
+            name.length <= 8 -> 52.sp
+            name.length <= 12 -> 40.sp
+            else -> 30.sp
+        }
+        Text(name, color = Color.White, style = MaterialTheme.typography.displayMedium.copy(shadow = shadow, fontSize = size, lineHeight = size * 1.15f), fontWeight = FontWeight.Bold, textAlign = align)
     }
 }

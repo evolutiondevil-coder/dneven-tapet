@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,6 +114,10 @@ internal fun SettingsPageSheet(
             SettingsPage.MEMORY -> MemoryPage(vm, st, cache)
             SettingsPage.ABOUT -> AboutPage(vm, s, update) { showLog = true }
             SettingsPage.LANGUAGE -> LanguagePage(vm, onDismiss)
+            SettingsPage.NAME -> NamePage(s) { name ->
+                update { it.copy(userName = name, nameAsked = true) }
+                onDismiss()
+            }
         }
     }
     if (showLog) LogDialog(st.log) { showLog = false }
@@ -700,4 +705,19 @@ private tailrec fun android.content.Context.findActivityForLanguage(): android.a
     is android.app.Activity -> this
     is android.content.ContextWrapper -> baseContext.findActivityForLanguage()
     else -> null
+}
+
+// ---------------------------------------------------------------- the user's name
+
+/** Kept only with "Запази"; an empty field takes the name out of the greetings. */
+@Composable
+private fun ColumnScope.NamePage(s: Settings, onSave: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(s.userName) }
+    val name = PersonName.clean(text)
+    NameForm(text, { text = it }, onDone = { onSave(name) })
+    Button(
+        onClick = { onSave(name) },
+        enabled = name != s.userName,
+        modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(52.dp),
+    ) { Text(if (name.isEmpty() && s.userName.isNotEmpty()) tr("Премахни името") else tr("Запази")) }
 }

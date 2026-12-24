@@ -146,7 +146,7 @@ fun SplashLogo(
  * so it looks the same on every phone – a live blur can draw black on some graphics chips.
  */
 @Composable
-private fun LogoHaze() {
+internal fun LogoHaze() {
     Image(
         painterResource(R.drawable.splash_haze),
         contentDescription = null,

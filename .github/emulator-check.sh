@@ -106,7 +106,13 @@ shot 01a-splash 0
 shot 01b-language 5
 # First start: the language. Bulgarian (the emulator is English, so the app restarts in Bulgarian).
 tap "Български" && sleep 8
+# Then the first name (Enter on the keyboard = "Готово"); the welcome pages already use it.
+shot 02-name 3
+if has_text "Как се казваш[?]"; then echo "OK: the app asks for the name"; else echo "FAIL: the name was not asked"; fi | tee -a "$OUT/summary.txt"
+tap "Твоето име" && sleep 2 && adb shell input text "ivan" && shot 02-name-typed 2
+adb shell input keyevent KEYCODE_ENTER
 shot 02-welcome 3
+if has_text "Приятно ми е, Ivan!"; then echo "OK: the welcome calls by name"; else echo "FAIL: the welcome does not use the name"; fi | tee -a "$OUT/summary.txt"
 # Welcome: four short pages ("Напред", "Пропусни" jumps to the last one with "Започни").
 tap "Напред" && shot 02a-welcome-page-2 2
 tap "Пропусни" && shot 02b-welcome-last-page 2
@@ -207,6 +213,7 @@ sleep 2
 # The logo: "Днес" (with "На този ден" from Wikipedia), and a swipe to "Моят дневник".
 tap "Днес" && shot 09b2-today 3
 if has_text "На този ден"; then echo "OK: the logo's card shows На този ден"; else echo "FAIL: На този ден not shown on the logo's card"; fi | tee -a "$OUT/summary.txt"
+if grep -q ', Ivan"' /tmp/ui.xml; then echo "OK: the logo's card greets by name"; else echo "FAIL: no name in the greeting of the logo's card"; fi | tee -a "$OUT/summary.txt"
 echo "== texts on the card:"; grep -oE 'text="[^"]+"' /tmp/ui.xml | head -n 24 || true
 adb shell input swipe 900 650 150 650 300
 shot 09b3-diary 2
@@ -331,6 +338,22 @@ done
 sleep 3
 adb shell settings put global animator_duration_scale 0
 
+# Every start begins with another picture, also while the change is held; the wallpaper itself stays.
+adb shell am start -S -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
+sleep 8
+tap "Задръж" && sleep 2
+w7=$(wallpaper_state)
+for i in 1 2; do
+  adb shell am start -S -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
+  shot "18b-held-opening-$i" 9
+  if has_text "За теб  ·  към сегашния"; then echo "OK: held, opening $i begins with another picture"; else echo "FAIL: held, opening $i shows the wallpaper again"; fi | tee -a "$OUT/summary.txt"
+done
+w8=$(wallpaper_state)
+expect_same "opening with another picture left the held wallpaper alone" "$w7" "$w8"
+adb logcat -d -s DnevenTapet:I | grep -o "opening picture [^ ]*" | tail -n 2 > /tmp/opened.txt; cat /tmp/opened.txt
+if [ "$(sort -u /tmp/opened.txt | wc -l)" = 2 ]; then echo "OK: the two openings showed different pictures"; else echo "FAIL: both openings showed the same picture"; fi | tee -a "$OUT/summary.txt"
+tap "Пусни" && sleep 1
+
 # The titles as Wikimedia gives them today (for the cleaning in ArtText).
 echo "== raw titles of paintings"
 curl -s -m 30 -A "wallpaper-app-check/1.0" -G "https://commons.wikimedia.org/w/api.php" \
@@ -364,7 +387,9 @@ if [ -n "$REL" ]; then
   shot 20-release-language 5
   r0=$(wallpaper_state)
   # The release APK in English this time (the emulator is English: no restart needed).
-  tap "English" && shot 20b-release-welcome-en 4
+  tap "English" && shot 20a-release-name-en 4
+  # The name can be skipped.
+  tap "Skip" && shot 20b-release-welcome-en 3
   tap "Skip" && sleep 2
   tap "Start" && shot 21-release-main 30
   r1=$(wallpaper_state)
@@ -375,6 +400,34 @@ if [ -n "$REL" ]; then
   expect_changed "release APK (English): Choose changed the wallpaper" "$r1" "$r2"
   if has_text "Your current wallpaper"; then echo "OK: release APK in English shows the chosen picture"; else echo "FAIL: release APK screen after Choose (English)"; fi | tee -a "$OUT/summary.txt"
   tap "Settings" && shot 24-release-settings-en 3
+
+  # Someone who already uses the app: the published version, then this one over it. The name is
+  # asked once, and the wallpaper and the pictures are still there.
+  if curl -sSfL -m 120 -o /tmp/published.apk https://github.com/evolutiondevil-coder/dneven-tapet/releases/download/v1.10.0/DnevenTapet-1.10.0.apk; then
+    adb shell input keyevent KEYCODE_HOME
+    adb uninstall bg.dnevnitapet > /dev/null 2>&1
+    adb install /tmp/published.apk && adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
+    sleep 6
+    tap "English" && sleep 4
+    tap "Skip" && sleep 2
+    tap "Start" && sleep 30
+    r3=$(wallpaper_state)
+    adb install -r "$REL"
+    adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
+    shot 25-updated-asks-name 7
+    if has_text "What.{1,6}s your name[?]"; then echo "OK: after an update the name is asked"; else echo "FAIL: after an update the name was not asked"; fi | tee -a "$OUT/summary.txt"
+    tap "Your name" && sleep 2 && adb shell input text "maria" && sleep 1
+    adb shell input keyevent KEYCODE_ENTER
+    shot 25b-updated-nice-to-meet 1
+    shot 25c-updated-main 7
+    if has_text "Next"; then echo "OK: after the name the main screen is there"; else echo "FAIL: no main screen after the name"; fi | tee -a "$OUT/summary.txt"
+    expect_same "the update kept the wallpaper" "$r3" "$(wallpaper_state)"
+    adb shell am start -S -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
+    shot 25d-updated-second-start 3
+    if has_text "What.{1,6}s your name[?]"; then echo "FAIL: the name was asked again"; else echo "OK: the name is asked only once"; fi | tee -a "$OUT/summary.txt"
+  else
+    echo "SKIP: the published version could not be downloaded" | tee -a "$OUT/summary.txt"
+  fi
 else
   echo "SKIP: no release APK in this run" | tee -a "$OUT/summary.txt"
 fi

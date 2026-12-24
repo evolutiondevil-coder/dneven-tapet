@@ -78,7 +78,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** The bottom sheets that hold the details behind a row with ›. */
-internal enum class SettingsPage { PHOTOS, FREQUENCY, TARGET, RULES, SOURCES, CATEGORIES, NETWORK, RELIABILITY, MEMORY, ABOUT, LANGUAGE }
+internal enum class SettingsPage { PHOTOS, FREQUENCY, TARGET, RULES, SOURCES, CATEGORIES, NETWORK, RELIABILITY, MEMORY, ABOUT, LANGUAGE, NAME }
 
 /** What the phone lets the app do in the background (asked again every time the screen is resumed). */
 internal data class PhoneState(
@@ -248,6 +248,11 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                         ).joinToString(", ").replaceFirstChar { it.uppercase() }.ifBlank { tr("Изключено · по избор") },
                     ) { page = SettingsPage.RULES }
                     ToggleRow(
+                        R.drawable.ic_s_other, Tint.INDIGO, tr("Друга снимка при отваряне"),
+                        tr("Само в приложението – тапетът на телефона остава същият"),
+                        s.openOther,
+                    ) { v -> update { it.copy(openOther = v) } }
+                    ToggleRow(
                         R.drawable.ic_s_art, Tint.PURPLE, tr("Пауза за изкуство"),
                         tr("На всеки 30 разгледани снимки – известна картина и историята ѝ"),
                         s.artOn,
@@ -334,13 +339,15 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
             item {
                 SettingsGroup(tr("Система"), Modifier.padding(top = 10.dp)) {
                     LinkRow(
+                        R.drawable.ic_s_name, Tint.PINK, tr("Твоето име"), s.userName.ifBlank { tr("Кажи ми как да те наричам") }, first = true,
+                    ) { page = SettingsPage.NAME }
+                    LinkRow(
                         R.drawable.ic_s_reliable, if (problems == 0) Tint.GREEN else Tint.ORANGE, tr("Надеждна работа на заден план"),
                         when (problems) {
                             0 -> tr("✓ Всичко е наред")
                             1 -> tr("⚠ 1 нещо за настройка")
                             else -> tr("⚠ {0} неща за настройка", problems)
                         },
-                        first = true,
                     ) { page = SettingsPage.RELIABILITY }
                     LinkRow(
                         R.drawable.ic_s_download, Tint.TEAL, tr("Изтегляне"),
@@ -465,6 +472,7 @@ internal fun SettingsPage.icon(): Int = when (this) {
     SettingsPage.RELIABILITY -> R.drawable.ic_s_reliable
     SettingsPage.MEMORY -> R.drawable.ic_s_memory
     SettingsPage.ABOUT -> R.drawable.ic_s_about
+    SettingsPage.NAME -> R.drawable.ic_s_name
     SettingsPage.LANGUAGE -> R.drawable.ic_s_language
 }
 
@@ -476,6 +484,7 @@ internal fun SettingsPage.tint(): Tint = when (this) {
     SettingsPage.CATEGORIES, SettingsPage.RELIABILITY -> Tint.GREEN
     SettingsPage.MEMORY -> Tint.INDIGO
     SettingsPage.ABOUT -> Tint.GRAY
+    SettingsPage.NAME -> Tint.PINK
 }
 
 internal fun SettingsPage.title(): String = when (this) {
@@ -490,6 +499,7 @@ internal fun SettingsPage.title(): String = when (this) {
     SettingsPage.MEMORY -> tr("Памет")
     SettingsPage.ABOUT -> tr("За приложението")
     SettingsPage.LANGUAGE -> languageTitle()
+    SettingsPage.NAME -> tr("Твоето име")
 }
 
 /** In both languages, so it is found also by someone who does not read the current one. */
