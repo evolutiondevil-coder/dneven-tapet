@@ -684,11 +684,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
             )
         }
         if (phraseAlpha.value > 0f && phrase.isNotEmpty()) {
-            GreetingText(
-                phrase, settings.userName, TextAlign.Center,
-                Modifier.align(Alignment.Center).padding(horizontal = 24.dp).padding(bottom = 80.dp)
-                    .graphicsLayer { alpha = phraseAlpha.value },
-            )
+            GreetingOverPicture(phrase, settings.userName) { phraseAlpha.value }
         }
 
         // The logo's card: a tap outside or "back" closes it.

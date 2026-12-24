@@ -50,10 +50,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -314,10 +316,32 @@ fun DailyGreeting(greeting: String, name: String, date: String, wallpaperLine: S
     }
 }
 
+/** The greeting of an opening in the middle of the picture, on a soft shade: readable over any picture. */
+@Composable
+internal fun GreetingOverPicture(phrase: String, name: String, alpha: () -> Float) {
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }.drawBehind {
+            // Across the whole width and with no edge: it looks like a part of the picture.
+            val middle = size.height / 2 - 40.dp.toPx()
+            val reach = size.height * 0.34f
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.Transparent, 0.18f to Color.Black.copy(alpha = 0.08f), 0.36f to Color.Black.copy(alpha = 0.30f),
+                    0.5f to Color.Black.copy(alpha = 0.40f),
+                    0.64f to Color.Black.copy(alpha = 0.30f), 0.82f to Color.Black.copy(alpha = 0.08f), 1f to Color.Transparent,
+                    startY = middle - reach, endY = middle + reach,
+                ),
+            )
+        },
+    ) {
+        GreetingText(phrase, name, TextAlign.Center, Modifier.align(Alignment.Center).padding(horizontal = 24.dp).padding(bottom = 80.dp))
+    }
+}
+
 /** A greeting over the picture: the phrase light, and under it the name, large – it is what matters. */
 @Composable
 internal fun GreetingText(phrase: String, name: String, align: TextAlign, modifier: Modifier = Modifier) {
-    val shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 2f), 16f)
+    val shadow = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, 2f), 18f)
     if (name.isBlank()) {
         Text(phrase, color = Color.White, style = MaterialTheme.typography.displaySmall.copy(shadow = shadow), fontWeight = FontWeight.Light, textAlign = align, modifier = modifier)
         return
