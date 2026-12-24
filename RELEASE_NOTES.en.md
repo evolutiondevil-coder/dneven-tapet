@@ -1,13 +1,13 @@
-## What's new in v1.10.0
+## What's new in v1.11.0
 
-- **New Settings:** the essentials are in large tiles, the rest is in three groups with new icons.
-- **Clearer choices:** the time and the place of the wallpaper are chosen in their own windows.
-- **A calmer start:** the logo waits for the picture to load.
-- **A lighter app:** searching the archive is faster, and messages now go away by themselves.
+- **Greetings by name:** the app asks once what your name is and calls you by it.
+- **Another picture at opening:** a different one every time, even when the change is on hold.
+- **Your wallpaper stays:** the other picture is only in the app until you tap “Choose”.
+- **The way you like it:** the name and the other picture are changed in Settings.
 
-## In v1.9.2
+## In v1.10.0
 
-- The painting for the art break is downloaded in advance.
-- Paintings Wikimedia does not provide are skipped.
+- New Settings with large tiles, three groups and new icons.
+- At opening the logo waits for the picture to load.
 
 **Install:** on the phone tap the file `DnevenTapet-….apk` below (under “Assets”) and open it.

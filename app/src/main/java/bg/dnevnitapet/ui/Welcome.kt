@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -264,8 +265,10 @@ fun WhatsNewSheet(version: String, name: String, items: List<ReleaseNotes.Item>,
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f).height(50.dp)) { Text(tr("Настройки")) }
-                Button(onClick = onDone, modifier = Modifier.weight(1f).height(50.dp)) { Text(tr("Супер")) }
+                // Narrow sides: with a large font the word still fits.
+                val sides = PaddingValues(horizontal = 8.dp)
+                OutlinedButton(onClick = onOpenSettings, contentPadding = sides, modifier = Modifier.weight(1f).height(50.dp)) { Text(tr("Настройки"), maxLines = 1) }
+                Button(onClick = onDone, contentPadding = sides, modifier = Modifier.weight(1f).height(50.dp)) { Text(tr("Супер"), maxLines = 1) }
             }
         }
     }
