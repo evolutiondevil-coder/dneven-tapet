@@ -13,7 +13,22 @@ adb logcat -c || true
 ADB_BIN=$(command -v adb)
 adb() { timeout 300 "$ADB_BIN" "$@"; }
 
-shot() { sleep "${2:-3}"; echo "== $1"; adb exec-out screencap -p > "$OUT/$1.png"; }
+# The emulator itself can fall over. Then nothing after that means anything: say where it was and stop.
+alive() {
+  [ "$(timeout 20 "$ADB_BIN" get-state 2>/dev/null | tr -d '\r')" = "device" ] && return 0
+  sleep 10
+  [ "$(timeout 20 "$ADB_BIN" get-state 2>/dev/null | tr -d '\r')" = "device" ] && return 0
+  echo "FAIL: the emulator is gone at $1" | tee -a "$OUT/summary.txt"
+  echo "===== SUMMARY"; cat "$OUT/summary.txt"
+  exit 1
+}
+
+shot() {
+  sleep "${2:-3}"; echo "== $1"
+  alive "$1"
+  adb exec-out screencap -p > "$OUT/$1.png"
+  alive "$1 (taking the picture)"
+}
 
 # Taps the centre of the first UI element whose text or content-desc equals $1.
 tap() {
@@ -21,6 +36,7 @@ tap() {
   local b="" try
   # uiautomator cannot read the screen while something animates: try a few times.
   for try in 1 2 3 4; do
+    rm -f /tmp/ui.xml
     adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
     adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
     b=$(grep -oE "(text|content-desc)=\"$1\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" /tmp/ui.xml | head -n 1 |
@@ -46,10 +62,18 @@ expect_changed() {
   elif [ "$2" != "$3" ]; then echo "OK: $1"; else echo "FAIL: $1"; fi | tee -a "$OUT/summary.txt"
 }
 has_text() {
+  rm -f /tmp/ui.xml
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
   grep -qE "(text|content-desc)=\"$1\"" /tmp/ui.xml
 }
+
+# The emulator's network can come up later than the emulator: wait for it (the tests download for real).
+for i in $(seq 1 30); do
+  address=$(adb shell ping -c 1 -W 1 api.github.com 2>/dev/null | head -n 1 | grep -oE '\([0-9.]+\)' | head -n 1)
+  case "$address" in ""|"(127."*) sleep 3;; *) break;; esac
+done
+echo "network after $i tries: api.github.com ${address:-not found}"
 
 status=0
 # The panorama test switches the live wallpaper on through a system call a normal app cannot use.

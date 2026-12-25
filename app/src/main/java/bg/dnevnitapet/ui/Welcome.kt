@@ -50,8 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -320,21 +321,24 @@ fun DailyGreeting(greeting: String, name: String, date: String, wallpaperLine: S
 @Composable
 internal fun GreetingOverPicture(phrase: String, name: String, alpha: () -> Float) {
     Box(
-        Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }.drawBehind {
+        Modifier.fillMaxSize().drawWithCache {
             // Across the whole width and with no edge: it looks like a part of the picture.
             val middle = size.height / 2 - 40.dp.toPx()
             val reach = size.height * 0.34f
-            drawRect(
-                Brush.verticalGradient(
-                    0f to Color.Transparent, 0.18f to Color.Black.copy(alpha = 0.08f), 0.36f to Color.Black.copy(alpha = 0.30f),
-                    0.5f to Color.Black.copy(alpha = 0.40f),
-                    0.64f to Color.Black.copy(alpha = 0.30f), 0.82f to Color.Black.copy(alpha = 0.08f), 1f to Color.Transparent,
-                    startY = middle - reach, endY = middle + reach,
-                ),
+            val shade = Brush.verticalGradient(
+                0f to Color.Transparent, 0.25f to Color.Black.copy(alpha = 0.16f), 0.5f to Color.Black.copy(alpha = 0.40f),
+                0.75f to Color.Black.copy(alpha = 0.16f), 1f to Color.Transparent,
+                startY = middle - reach, endY = middle + reach,
             )
+            // Drawn straight on the picture. (A layer as big as the screen, only to fade it, is heavy
+            // for the phone, and the Android 15 emulator fell over at it.)
+            onDrawBehind { drawRect(shade, Offset(0f, middle - reach), Size(size.width, reach * 2), alpha = alpha().coerceIn(0f, 1f)) }
         },
     ) {
-        GreetingText(phrase, name, TextAlign.Center, Modifier.align(Alignment.Center).padding(horizontal = 24.dp).padding(bottom = 80.dp))
+        GreetingText(
+            phrase, name, TextAlign.Center,
+            Modifier.align(Alignment.Center).padding(horizontal = 24.dp).padding(bottom = 80.dp).graphicsLayer { this.alpha = alpha() },
+        )
     }
 }
 
