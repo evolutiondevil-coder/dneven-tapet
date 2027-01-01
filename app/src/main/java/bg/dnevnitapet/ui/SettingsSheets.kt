@@ -28,15 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,6 +81,7 @@ import bg.dnevnitapet.wallpaper.PictureRules.DayPart
 private typealias Update = ((Settings) -> Settings) -> Unit
 
 /** The sheet with the details of one row of the settings. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsPageSheet(
     page: SettingsPage,
@@ -96,12 +96,11 @@ internal fun SettingsPageSheet(
 ) {
     val update: Update = vm::updateSettings
     var showLog by remember { mutableStateOf(false) }
-    SettingsSheet(page.icon(), page.tint(), page.title(), onDismiss) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val glideAway = rememberGlideAway(state, onDismiss)
+    SettingsSheet(page.icon(), page.tint(), page.title(), onDismiss, state) {
         when (page) {
-            SettingsPage.PHOTOS -> PhotosPage(vm, s, st) {
-                onDismiss()
-                onOpenMyPhotos()
-            }
+            SettingsPage.PHOTOS -> PhotosPage(vm, s, st) { glideAway(onOpenMyPhotos) }
             SettingsPage.FREQUENCY -> FrequencyPage(s, update)
             SettingsPage.TARGET -> TargetPage(s, update)
             SettingsPage.RULES -> RulesPage(vm, s, update)
@@ -111,10 +110,10 @@ internal fun SettingsPageSheet(
             SettingsPage.RELIABILITY -> ReliabilityPage(st, phone, next) { showLog = true }
             SettingsPage.MEMORY -> MemoryPage(vm, st, cache)
             SettingsPage.ABOUT -> AboutPage(vm, s, update) { showLog = true }
-            SettingsPage.LANGUAGE -> LanguagePage(vm, onDismiss)
+            SettingsPage.LANGUAGE -> LanguagePage(vm, glideAway)
             SettingsPage.NAME -> NamePage(s) { name ->
                 update { it.copy(userName = name, nameAsked = true) }
-                onDismiss()
+                glideAway {}
             }
         }
     }
@@ -131,9 +130,7 @@ private fun PhotosPage(vm: MainViewModel, s: Settings, st: LibraryState, onOpenM
         showTitle = false, importing = importing,
     )
     if (st.myPhotos.isNotEmpty()) {
-        OutlinedButton(onClick = onOpenMyPhotos, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-            Text(tr("Моите снимки от телефона ({0})", st.myPhotos.size))
-        }
+        Pieces { LinkRow(R.drawable.ic_s_album, Tint.BLUE, tr("Моите снимки от телефона ({0})", st.myPhotos.size), "", first = true, onClick = onOpenMyPhotos) }
     }
 }
 
@@ -191,12 +188,13 @@ private fun KeyField(label: String, value: String, helpUrl: String, onSave: (Str
     val context = LocalContext.current
     var text by remember(value) { mutableStateOf(value) }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-        OutlinedTextField(
+        TextField(
             value = text,
             onValueChange = { text = it.trim() },
             label = { Text(label) },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = softFieldColors(MaterialTheme.colorScheme.surfaceContainerHighest),
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth(),
@@ -406,13 +404,14 @@ private fun CityField(vm: MainViewModel, s: Settings, update: Update) {
         if (s.weatherCity.isNotBlank()) vm.checkWeather(s.weatherCity) { now = it ?: tr("не намирам града") }
     }
     Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
-        OutlinedTextField(
+        TextField(
             value = city,
             onValueChange = { city = it.take(40) },
             label = { Text(tr("Твоят град")) },
             placeholder = { Text(tr("напр. София")) },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = softFieldColors(MaterialTheme.colorScheme.surfaceContainerHighest),
             modifier = Modifier.fillMaxWidth(),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -543,12 +542,12 @@ private fun VendorSteps() {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { Power.openBatterySettings(context) }) { Text(tr("Батерия")) }
-                if (Power.hasAutoStartScreen()) {
-                    OutlinedButton(onClick = { if (!Power.openAutoStartSettings(context)) Power.openAppDetails(context) }) { Text(tr("Автоматично стартиране")) }
-                }
-                TextButton(onClick = { Power.openAppDetails(context) }) { Text(tr("За приложението")) }
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton(tr("Батерия"), { Power.openBatterySettings(context) }, Modifier.weight(1f))
+                SoftButton(tr("За приложението"), { Power.openAppDetails(context) }, Modifier.weight(1f))
+            }
+            if (Power.hasAutoStartScreen()) {
+                SoftButton(tr("Автоматично стартиране"), { if (!Power.openAutoStartSettings(context)) Power.openAppDetails(context) }, Modifier.fillMaxWidth())
             }
             TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) tr("Скрий другите марки") else tr("Други марки телефони")) }
             Reveal(showAll) {
@@ -579,12 +578,8 @@ private fun MemoryPage(vm: MainViewModel, st: LibraryState, cache: Long) {
         }
     }
     Hint(tr("Пазят се до 5 готови снимки, 30 в историята и всички любими."))
-    Button(
-        onClick = vm::prepareNow,
-        colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
-        modifier = Modifier.fillMaxWidth().height(50.dp),
-    ) { Text(tr("Изтегли нови сега")) }
-    OutlinedButton(onClick = vm::clearQueue, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(tr("Изчисти готовите")) }
+    MainButton(tr("Изтегли нови сега"), vm::prepareNow, Modifier.fillMaxWidth())
+    SoftButton(tr("Изчисти готовите"), vm::clearQueue, Modifier.fillMaxWidth())
 }
 
 @Composable
@@ -618,14 +613,10 @@ private fun AboutPage(vm: MainViewModel, s: Settings, update: Update, onLog: () 
     }
     val r = newVersion
     if (r != null) {
-        Button(
-            onClick = vm::installUpdate,
-            enabled = updateState != MainViewModel.UpdateState.Downloading,
-            colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-        ) { Text(if (updateState == MainViewModel.UpdateState.Downloading) tr("Изтеглям…") else tr("Обнови до {0}", r.version)) }
+        val downloading = updateState == MainViewModel.UpdateState.Downloading
+        MainButton(if (downloading) tr("Изтеглям…") else tr("Обнови до {0}", r.version), vm::installUpdate, Modifier.fillMaxWidth(), enabled = !downloading)
     } else {
-        OutlinedButton(onClick = { vm.checkForUpdate(manual = true) }, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text(tr("Провери сега")) }
+        SoftButton(tr("Провери сега"), { vm.checkForUpdate(manual = true) }, Modifier.fillMaxWidth())
     }
     Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         SwitchLine(tr("Проверявай за нова версия"), tr("Проверява при всяко отваряне и пита, ако има нова"), s.checkUpdates) { v -> update { it.copy(checkUpdates = v) } }
@@ -638,15 +629,12 @@ private fun AboutPage(vm: MainViewModel, s: Settings, update: Update, onLog: () 
 }
 
 @Composable
-private fun LanguagePage(vm: MainViewModel, onDismiss: () -> Unit) {
+private fun LanguagePage(vm: MainViewModel, glideAway: (then: () -> Unit) -> Unit) {
     val context = LocalContext.current
     AppLanguage.entries.forEach { lang ->
         OptionCard(
             lang.nativeName, null, lang == I18n.language,
-            {
-                onDismiss()
-                context.findActivityForLanguage()?.let { vm.setLanguage(lang, it) }
-            },
+            { glideAway { context.findActivityForLanguage()?.let { vm.setLanguage(lang, it) } } },
             leading = {
                 val tint = if (lang == AppLanguage.BG) Tint.GREEN else Tint.BLUE
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(tint.brush), contentAlignment = Alignment.Center) {
@@ -674,6 +662,7 @@ private fun SwitchLine(title: String, subtitle: String, checked: Boolean, onChan
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LogDialog(log: List<LogEntry>, onDismiss: () -> Unit) {
     SettingsSheet(R.drawable.ic_s_data, Tint.GRAY, tr("Събития"), onDismiss) {
@@ -708,9 +697,10 @@ private fun ColumnScope.NamePage(s: Settings, onSave: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(s.userName) }
     val name = PersonName.clean(text)
     NameForm(text, { text = it }, onDone = { onSave(name) })
-    Button(
-        onClick = { onSave(name) },
+    MainButton(
+        if (name.isEmpty() && s.userName.isNotEmpty()) tr("Премахни името") else tr("Запази"),
+        { onSave(name) },
+        Modifier.padding(top = 8.dp).fillMaxWidth(),
         enabled = name != s.userName,
-        modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(52.dp),
-    ) { Text(if (name.isEmpty() && s.userName.isNotEmpty()) tr("Премахни името") else tr("Запази")) }
+    )
 }

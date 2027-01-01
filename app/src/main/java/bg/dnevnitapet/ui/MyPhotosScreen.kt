@@ -3,7 +3,6 @@ package bg.dnevnitapet.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Row
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -156,32 +156,25 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
             title = photo.candidate.description.ifBlank { photo.candidate.title },
             subtitle = if (blocked) tr("Скрита – не се показва в редуването") else "",
             actions = listOfNotNull(
-                SheetAction(R.drawable.ic_s_crop, Tint.ORANGE, tr("Нагласи")) {
+                SheetAction(R.drawable.ic_s_crop, Tint.ORANGE, tr("Нагласи"), leaves = true) {
                     vm.openCrop(photo)
-                    selected = null
                     onOpenCrop()
                 },
                 if (blocked) {
-                    SheetAction(R.drawable.ic_s_show, Tint.GREEN, tr("Покажи")) {
-                        vm.unblock(photo.key)
-                        selected = null
-                    }
+                    SheetAction(R.drawable.ic_s_show, Tint.GREEN, tr("Покажи"), leaves = true) { vm.unblock(photo.key) }
                 } else {
                     null
                 },
                 SheetAction(R.drawable.ic_s_share, Tint.BLUE, tr("Сподели")) {
                     if (!Share.share(context, photo)) vm.hint(tr("Няма приложение, с което да се сподели"))
                 },
-                SheetAction(R.drawable.ic_s_delete, Tint.PINK, tr("Махни")) {
-                    vm.removeMine(photo.key)
-                    selected = null
-                },
+                SheetAction(R.drawable.ic_s_delete, Tint.PINK, tr("Махни"), leaves = true) { vm.removeMine(photo.key) },
             ),
             isCurrent = photo.key == st.current?.key,
             busy = busy,
-            onApply = {
+            onApply = { close ->
                 vm.applyMine(photo.key)
-                selected = null
+                close()
             },
             onDismiss = { selected = null },
         )

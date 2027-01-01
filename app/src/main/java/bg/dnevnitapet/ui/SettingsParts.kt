@@ -46,6 +46,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -353,6 +354,7 @@ internal fun StatusCard(ok: Boolean, title: String, text: String, action: Pair<S
             if (action != null) {
                 Button(
                     onClick = action.second,
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
                     modifier = Modifier.align(Alignment.End).padding(top = 8.dp),
                 ) { Text(action.first) }
@@ -374,8 +376,15 @@ internal fun Hint(text: String, modifier: Modifier = Modifier) {
 /** The details behind a row, as a sheet from the bottom, headed by the row's own icon. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsSheet(@DrawableRes icon: Int, tint: Tint, title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+internal fun SettingsSheet(
+    @DrawableRes icon: Int,
+    tint: Tint,
+    title: String,
+    onDismiss: () -> Unit,
+    state: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
         Box {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()

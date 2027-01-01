@@ -125,29 +125,24 @@ fun ImageGridScreen(vm: MainViewModel, favorites: Boolean, onBack: () -> Unit, o
             title = StoryText.title(image.candidate, translations.entries),
             subtitle = listOf(SourceRegistry.name(image.candidate.sourceId), shownWhen(image)).filter { it.isNotBlank() }.joinToString(" · "),
             actions = listOf(
-                SheetAction(if (isFavorite) R.drawable.ic_s_liked else R.drawable.ic_s_like, Tint.PINK, if (isFavorite) tr("Любима") else tr("Харесай")) {
+                SheetAction(if (isFavorite) R.drawable.ic_s_liked else R.drawable.ic_s_like, Tint.PINK, if (isFavorite) tr("Любима") else tr("Харесай"), leaves = favorites && isFavorite) {
                     vm.toggleFavorite(image.key)
-                    if (favorites && isFavorite) selected = null
                 },
-                SheetAction(R.drawable.ic_s_crop, Tint.ORANGE, tr("Нагласи"), enabled = !busy) {
+                SheetAction(R.drawable.ic_s_crop, Tint.ORANGE, tr("Нагласи"), enabled = !busy, leaves = true) {
                     vm.openCrop(image)
-                    selected = null
                     onOpenCrop()
                 },
                 SheetAction(R.drawable.ic_s_save, Tint.GREEN, tr("Запази"), enabled = !MyPhotos.isMine(image.key)) { saveToGallery(image) },
                 SheetAction(R.drawable.ic_s_share, Tint.BLUE, tr("Сподели")) {
                     if (!Share.share(context, image)) vm.hint(tr("Няма приложение, с което да се сподели"))
                 },
-                SheetAction(R.drawable.ic_s_info, Tint.PURPLE, tr("Инфо")) {
-                    info = image
-                    selected = null
-                },
+                SheetAction(R.drawable.ic_s_info, Tint.PURPLE, tr("Инфо"), leaves = true) { info = image },
             ),
             isCurrent = image.key == st.current?.key,
             busy = busy,
-            onApply = {
+            onApply = { close ->
                 vm.apply(image)
-                selected = null
+                close()
             },
             onDismiss = { selected = null },
         )

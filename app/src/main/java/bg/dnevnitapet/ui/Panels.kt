@@ -36,15 +36,22 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +81,7 @@ import bg.dnevnitapet.model.Category
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /*
  * What all panels outside the settings share, in the same style: the big orange button and the soft
@@ -113,6 +121,27 @@ internal fun FitText(
 /** The narrowest picture of a grid: wider with a large font, so the titles on them have room. */
 @Composable
 internal fun tileWidth(usual: Dp): Dp = usual * LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
+
+/**
+ * Closes a sheet from its own buttons the way a swipe does: it glides down, and only then it is gone
+ * ([onGone]) and the chosen thing happens. A second quick tap does nothing more.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberGlideAway(state: SheetState, onGone: () -> Unit): (then: () -> Unit) -> Unit {
+    val scope = rememberCoroutineScope()
+    val gone by rememberUpdatedState(onGone)
+    var leaving by remember { mutableStateOf(false) }
+    return { then ->
+        if (!leaving) {
+            leaving = true
+            scope.launch { state.hide() }.invokeOnCompletion {
+                gone()
+                then()
+            }
+        }
+    }
+}
 
 /** The one thing to do on a panel: wide and orange. */
 @Composable
@@ -228,16 +257,15 @@ internal fun Pieces(modifier: Modifier = Modifier, content: @Composable ColumnSc
 
 /** A filled text field without a line under it. */
 @Composable
-internal fun softFieldColors(): TextFieldColors = MaterialTheme.colorScheme.let { c ->
+internal fun softFieldColors(container: Color = MaterialTheme.colorScheme.surfaceContainerHigh): TextFieldColors =
     TextFieldDefaults.colors(
-        focusedContainerColor = c.surfaceContainerHigh,
-        unfocusedContainerColor = c.surfaceContainerHigh,
+        focusedContainerColor = container,
+        unfocusedContainerColor = container,
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
         disabledIndicatorColor = Color.Transparent,
         cursorColor = SelectedOrange,
     )
-}
 
 /**
  * A small question in the middle of the screen: its picture, the question, what happens, and two equal
@@ -293,6 +321,7 @@ internal fun AskDialog(
 }
 
 /** One of several answers, chosen on a sheet (instead of a small drop-down menu). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun <T> PickSheet(
     @DrawableRes icon: Int,
@@ -303,11 +332,13 @@ internal fun <T> PickSheet(
     onDismiss: () -> Unit,
     onSelect: (T) -> Unit,
 ) {
-    SettingsSheet(icon, tint, title, onDismiss) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val glideAway = rememberGlideAway(state, onDismiss)
+    SettingsSheet(icon, tint, title, onDismiss, state) {
         options.forEach { (value, label) ->
             OptionCard(label, null, value == selected, {
                 onSelect(value)
-                onDismiss()
+                glideAway {}
             })
         }
     }

@@ -73,9 +73,9 @@ import bg.dnevnitapet.util.Power
 import bg.dnevnitapet.wallpaper.Panorama
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** The bottom sheets that hold the details behind a row with ›. */
 internal enum class SettingsPage { PHOTOS, FREQUENCY, TARGET, RULES, SOURCES, CATEGORIES, NETWORK, RELIABILITY, MEMORY, ABOUT, LANGUAGE, NAME }
@@ -185,6 +185,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMyPhotos: () -> 
                             Spacer(Modifier.width(8.dp))
                             Button(
                                 onClick = vm::installUpdate,
+                                shape = RoundedCornerShape(16.dp),
                                 enabled = updateState != MainViewModel.UpdateState.Downloading,
                                 colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
                             ) { Text(if (updateState == MainViewModel.UpdateState.Downloading) tr("Изтеглям…") else tr("Обнови")) }

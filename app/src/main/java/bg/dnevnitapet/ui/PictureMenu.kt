@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,7 +34,6 @@ import bg.dnevnitapet.sources.SourceRegistry
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import java.io.File
-import kotlinx.coroutines.launch
 
 /** What can be done with the picture on the main screen, behind "⋯". */
 internal enum class PictureChoice { INFO, CROP, SAVE, SHARE, HIDE }
@@ -53,14 +51,9 @@ internal fun PictureMenu(
     onChoice: (PictureChoice) -> Unit,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    fun choose(c: PictureChoice) {
-        scope.launch { state.hide() }.invokeOnCompletion {
-            onDismiss()
-            onChoice(c)
-        }
-    }
+    val glideAway = rememberGlideAway(state, onDismiss)
+    fun choose(c: PictureChoice) = glideAway { onChoice(c) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),

@@ -193,6 +193,7 @@ private fun AlbumSheet(vm: MainViewModel, album: Album, st: LibraryState, onDism
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val glideAway = rememberGlideAway(sheetState, onDismiss)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -241,7 +242,7 @@ private fun AlbumSheet(vm: MainViewModel, album: Album, st: LibraryState, onDism
                     }
                 }
             }
-            MainButton(tr("Готово"), onDismiss, Modifier.fillMaxWidth().padding(vertical = 14.dp))
+            MainButton(tr("Готово"), { glideAway {} }, Modifier.fillMaxWidth().padding(vertical = 14.dp))
         }
     }
     if (renaming) {
@@ -259,8 +260,7 @@ private fun AlbumSheet(vm: MainViewModel, album: Album, st: LibraryState, onDism
             danger = true,
             onConfirm = {
                 deleting = false
-                vm.deleteAlbum(album.id)
-                onDismiss()
+                glideAway { vm.deleteAlbum(album.id) }
             },
             onDismiss = { deleting = false },
         )

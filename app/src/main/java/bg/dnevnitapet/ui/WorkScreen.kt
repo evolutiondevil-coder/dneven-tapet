@@ -370,24 +370,16 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
             current = plan,
             onDismiss = { setup = false },
             onWeekdays = { p ->
-                setup = false
                 // From shifts to Monday–Friday: the days changed for the shifts do not fit any more.
                 vm.saveWorkPlan(if (plan.kind == PlanKind.WEEKDAYS) p else p.copy(overrides = emptyMap(), dayTimes = emptyMap()))
                 wave = today to System.currentTimeMillis()
             },
             onPickFirstDay = { p ->
-                setup = false
                 picking = p
                 scope.launch { pager.animateScrollToPage(start) }
             },
-            onSaveSame = { p ->
-                setup = false
-                vm.saveWorkPlan(p)
-            },
-            onDelete = {
-                setup = false
-                vm.saveWorkPlan(WorkPlan())
-            },
+            onSaveSame = { p -> vm.saveWorkPlan(p) },
+            onDelete = { vm.saveWorkPlan(WorkPlan()) },
         )
     }
     openDay?.let { d -> DaySheet(vm, plan, d, today, onDismiss = { openDay = null }) }
@@ -822,6 +814,8 @@ private fun PlanSheet(
     val weekdays = choice == Choice.WEEKDAYS
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val glideAway = rememberGlideAway(state, onDismiss)
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
         Column(Modifier.fillMaxWidth()) {
             LazyColumn(
@@ -898,9 +892,9 @@ private fun PlanSheet(
                     if (weekdays) tr("Готово") else tr("Избери първия работен ден"),
                     onClick = {
                         if (weekdays) {
-                            onWeekdays(draft.copy(kind = PlanKind.WEEKDAYS, cycle = emptyList(), anchor = ""))
+                            glideAway { onWeekdays(draft.copy(kind = PlanKind.WEEKDAYS, cycle = emptyList(), anchor = "")) }
                         } else {
-                            onPickFirstDay(draft.copy(kind = PlanKind.CYCLE, cycle = cycle.orEmpty()))
+                            glideAway { onPickFirstDay(draft.copy(kind = PlanKind.CYCLE, cycle = cycle.orEmpty())) }
                         }
                     },
                     enabled = weekdays || (cycle != null && Shift.OFF in cycle && cycle.any { it != Shift.OFF }),
@@ -911,7 +905,7 @@ private fun PlanSheet(
                         SoftButton(tr("Изтрий графика"), { askDelete = true }, Modifier.weight(1f), danger = true)
                         // Only hours or holidays changed: the days stay where they are.
                         if (samePattern) {
-                            SoftButton(tr("Запази промените"), { onSaveSame(draft.copy(kind = current.kind, cycle = current.cycle, anchor = current.anchor)) }, Modifier.weight(1f))
+                            SoftButton(tr("Запази промените"), { glideAway { onSaveSame(draft.copy(kind = current.kind, cycle = current.cycle, anchor = current.anchor)) } }, Modifier.weight(1f))
                         }
                     }
                 }
@@ -950,7 +944,7 @@ private fun PlanSheet(
             danger = true,
             onConfirm = {
                 askDelete = false
-                onDelete()
+                glideAway(onDelete)
             },
             onDismiss = { askDelete = false },
         )

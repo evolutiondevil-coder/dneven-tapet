@@ -12,7 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,14 +31,11 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Swipe
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,7 +67,6 @@ import bg.dnevnitapet.i18n.tr
 import bg.dnevnitapet.update.ReleaseNotes
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** Words of the daily greeting. Pure logic, unit-tested. */
@@ -199,7 +194,7 @@ fun WelcomeScreen(name: String, unrestricted: Boolean, busy: Boolean, onAllow: (
                         if (unrestricted) {
                             Text(tr("✓ Работа на заден план: разрешена"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
                         } else {
-                            OutlinedButton(onClick = onAllow) { Text(tr("Разреши работа на заден план")) }
+                            SoftButton(tr("Разреши работа на заден план"), onAllow, Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -220,17 +215,12 @@ fun WelcomeScreen(name: String, unrestricted: Boolean, busy: Boolean, onAllow: (
                         )
                     }
                 }
-                Button(
-                    onClick = { if (pager.currentPage < last) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } else onStart() },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) {
-                    when {
-                        busy -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        pager.currentPage < last -> Text(tr("Напред"), style = MaterialTheme.typography.titleSmall)
-                        else -> Text(tr("Започни"), style = MaterialTheme.typography.titleSmall)
-                    }
-                }
+                MainButton(
+                    if (pager.currentPage < last) tr("Напред") else tr("Започни"),
+                    { if (pager.currentPage < last) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } else onStart() },
+                    Modifier.fillMaxWidth(),
+                    busy = busy,
+                )
             }
         }
     }
@@ -240,38 +230,36 @@ fun WelcomeScreen(name: String, unrestricted: Boolean, busy: Boolean, onAllow: (
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WhatsNewSheet(version: String, name: String, items: List<ReleaseNotes.Item>, onOpenSettings: () -> Unit, onDone: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val glideAway = rememberGlideAway(state, onDone)
+    ModalBottomSheet(onDismissRequest = onDone, sheetState = state) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 20.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 18.dp, end = 18.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
+                IconTile(R.drawable.ic_s_sparkle, Tint.ORANGE, 52.dp)
+                Spacer(Modifier.width(14.dp))
                 Column {
                     Text(tr("Обновено до версия {0}", version), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(Greeting.named(tr("Какво ново"), name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
             }
-            items.forEach { item ->
-                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-                        Text(item.title, style = MaterialTheme.typography.titleSmall)
-                        if (item.text.isNotBlank()) {
-                            Text(item.text.keepDash().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Pieces {
+                items.forEachIndexed { i, item ->
+                    Segment(first = i == 0) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(item.title, style = MaterialTheme.typography.titleSmall)
+                            if (item.text.isNotBlank()) {
+                                Text(item.text.keepDash().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Narrow sides: with a large font the word still fits.
-                val sides = PaddingValues(horizontal = 8.dp)
-                OutlinedButton(onClick = onOpenSettings, contentPadding = sides, modifier = Modifier.weight(1f).height(50.dp)) { Text(tr("Настройки"), maxLines = 1) }
-                Button(onClick = onDone, contentPadding = sides, modifier = Modifier.weight(1f).height(50.dp)) { Text(tr("Супер"), maxLines = 1) }
+                SoftButton(tr("Настройки"), { glideAway(onOpenSettings) }, Modifier.weight(1f))
+                MainButton(tr("Супер"), { glideAway {} }, Modifier.weight(1f))
             }
         }
     }

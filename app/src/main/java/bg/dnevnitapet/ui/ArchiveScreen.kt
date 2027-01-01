@@ -482,7 +482,7 @@ private fun ArchiveSheet(vm: MainViewModel, e: ArchiveEntry, title: String, onDi
         ),
         isCurrent = isCurrent,
         busy = busy,
-        onApply = { vm.applyArchive(e, onDismiss) },
+        onApply = { close -> vm.applyArchive(e, close) },
         onDismiss = onDismiss,
         note = if (local == null && !isCurrent) tr("Снимката ще се изтегли в пълен размер.") else null,
     )

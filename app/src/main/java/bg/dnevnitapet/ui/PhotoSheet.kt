@@ -45,6 +45,8 @@ class SheetAction(
     val tint: Tint,
     val label: String,
     val enabled: Boolean = true,
+    /** The sheet closes first, then the action happens. */
+    val leaves: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -64,13 +66,16 @@ internal fun PhotoSheet(
     actions: List<SheetAction>,
     isCurrent: Boolean,
     busy: Boolean,
-    onApply: () -> Unit,
+    /** Gets what closes the sheet, to call when the wallpaper is set. */
+    onApply: (close: () -> Unit) -> Unit,
     onDismiss: () -> Unit,
     note: String? = null,
 ) {
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val glideAway = rememberGlideAway(state, onDismiss)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
         Box {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
@@ -114,12 +119,12 @@ internal fun PhotoSheet(
 
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     val labels = actions.map { it.label }
-                    actions.forEach { a -> ActionTile(a, labels, Modifier.weight(1f)) }
+                    actions.forEach { a -> ActionTile(a, labels, Modifier.weight(1f)) { if (a.leaves) glideAway(a.onClick) else a.onClick() } }
                 }
 
                 MainButton(
                     if (isCurrent) tr("Това е тапетът ти") else tr("Сложи като тапет"),
-                    onApply,
+                    { onApply { glideAway {} } },
                     Modifier.fillMaxWidth().padding(top = 14.dp),
                     enabled = !isCurrent,
                     busy = busy,
@@ -141,9 +146,9 @@ internal fun PhotoSheet(
 }
 
 @Composable
-private fun ActionTile(action: SheetAction, labels: List<String>, modifier: Modifier) {
+private fun ActionTile(action: SheetAction, labels: List<String>, modifier: Modifier, onClick: () -> Unit) {
     Surface(
-        onClick = action.onClick,
+        onClick = onClick,
         enabled = action.enabled,
         shape = RoundedCornerShape(20.dp),
         color = Color.Transparent,
