@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,8 +30,8 @@ internal fun EmptyState(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         IconTile(icon, tint, 84.dp)
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp).widthIn(min = 200.dp))
         Text(text.keepDash(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (action != null) MainButton(action.first, action.second, Modifier.padding(top = 12.dp))
+        if (action != null) MainButton(action.first, action.second, Modifier.padding(top = 12.dp).widthIn(min = 200.dp))
     }
 }

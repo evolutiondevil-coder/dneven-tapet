@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -39,8 +40,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 
 enum class Screen { HOME, HISTORY, FAVORITES, SETTINGS, CROP, MY_PHOTOS, ARCHIVE, WORK }
 
@@ -73,6 +75,11 @@ class MainActivity : ComponentActivity() {
                         screen = it
                         vm.openHandled()
                     }
+                }
+                // The crop editor is dark by day too: the clock above it is white then.
+                val night = isSystemInDarkTheme()
+                LaunchedEffect(screen, night) {
+                    WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !night && screen != Screen.CROP
                 }
                 val messages = remember { SnackbarHostState() }
                 CollectMessages(vm, messages)

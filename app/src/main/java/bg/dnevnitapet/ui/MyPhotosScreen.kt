@@ -89,7 +89,8 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
             )
         },
         floatingActionButton = {
-            if (importing == null && room > 0) {
+            // (Without photos yet the button stands under the text in the middle instead.)
+            if (importing == null && room > 0 && st.myPhotos.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = pickPhotos,
                     shape = RoundedCornerShape(22.dp),
@@ -111,8 +112,10 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
                 // The button below is there already; the card only opens the picker when there are no photos.
                 PhotoModeCard(settings.photoMode, hasPhotos = st.myPhotos.isNotEmpty(), onSelect = vm::setPhotoMode, onAddPhotos = pickPhotos, showAddButton = false)
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                StorageCard(st.myPhotos.size, bytes, importing, Modifier.padding(top = 8.dp))
+            if (st.myPhotos.isNotEmpty() || importing != null) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    StorageCard(st.myPhotos.size, bytes, importing, Modifier.padding(top = 8.dp))
+                }
             }
             if (st.myPhotos.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -125,6 +128,7 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
                         R.drawable.ic_s_my_photos, Tint.PINK,
                         tr("Още нямаш добавени снимки"),
                         tr("Добави снимки от галерията и те ще се сменят като тапет."),
+                        action = tr("Добави снимки") to pickPhotos,
                     )
                 }
             }
