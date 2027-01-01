@@ -1,13 +1,13 @@
-## What's new in v1.11.0
+## What's new in v1.12.0
 
-- **Greetings by name:** the app asks once what your name is and calls you by it.
-- **Another picture at opening:** a different one every time, even when the change is on hold.
-- **Your wallpaper stays:** the other picture is only in the app until you tap “Choose”.
-- **The way you like it:** the name and the other picture are changed in Settings.
+- **A new look everywhere:** search, history, albums and the work schedule now match the new Settings.
+- **Search by topic:** colourful tiles with pictures, ready ideas and “Surprise me”.
+- **Smoother panels:** when you choose something, the panel glides down and closes.
+- **Easy to read with a large font:** short labels now fit on one line.
 
-## In v1.10.0
+## In v1.11.0
 
-- New Settings with large tiles, three groups and new icons.
-- At opening the logo waits for the picture to load.
+- The app asks for your name and greets you by it.
+- A different picture welcomes you at every opening.
 
 **Install:** on the phone tap the file `DnevenTapet-….apk` below (under “Assets”) and open it.
