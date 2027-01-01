@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,11 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -446,17 +444,14 @@ private fun DayPartRow(part: DayPart, category: Category?, onSelect: (Category?)
         }
         Box {
             ChoiceChip(selected = category != null, onClick = { menu = true }, label = { Text((category?.label ?: tr("Без значение")) + " ▾", maxLines = 1, softWrap = false) })
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(18.dp)) {
-                DropdownMenuItem(text = { Text(tr("Без значение")) }, onClick = {
-                    menu = false
-                    onSelect(null)
-                })
-                Category.entries.forEach { c ->
-                    DropdownMenuItem(text = { Text(c.label) }, onClick = {
-                        menu = false
-                        onSelect(c)
-                    })
-                }
+if (menu) {
+                PickSheet(
+                    R.drawable.ic_s_categories, Tint.PURPLE, part.label,
+                    listOf<Pair<Category?, String>>(null to tr("Без значение")) + Category.entries.map { it to it.label },
+                    selected = category,
+                    onDismiss = { menu = false },
+                    onSelect = onSelect,
+                )
             }
         }
     }
@@ -681,24 +676,22 @@ private fun SwitchLine(title: String, subtitle: String, checked: Boolean, onChan
 
 @Composable
 private fun LogDialog(log: List<LogEntry>, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Събития")) },
-        text = {
-            LazyColumn(Modifier.height(420.dp)) {
-                val entries = log.asReversed()
-                if (entries.isEmpty()) item { Text(tr("Още няма събития.")) }
-                items(entries.size) { i ->
-                    val e = entries[i]
-                    Column(Modifier.padding(vertical = 4.dp)) {
+    SettingsSheet(R.drawable.ic_s_data, Tint.GRAY, tr("Събития"), onDismiss) {
+        val entries = log.asReversed()
+        if (entries.isEmpty()) Hint(tr("Още няма събития."))
+        // (The sheet itself scrolls, so the list inside it has its own height.)
+        LazyColumn(Modifier.heightIn(max = 460.dp).clip(RoundedCornerShape(26.dp))) {
+            items(entries.size) { i ->
+                val e = entries[i]
+                Segment(first = i == 0) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(Format.moment(e.at), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(e.message, style = MaterialTheme.typography.bodySmall)
+                        Text(e.message, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Затвори")) } },
-    )
+        }
+    }
 }
 
 private tailrec fun android.content.Context.findActivityForLanguage(): android.app.Activity? = when (this) {

@@ -1,24 +1,25 @@
 package bg.dnevnitapet.ui
 
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.animation.animateColorAsState
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,13 +41,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Crop
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -60,9 +58,6 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -82,11 +77,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import bg.dnevnitapet.R
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.Image
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -100,6 +92,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -113,6 +106,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bg.dnevnitapet.R
+import bg.dnevnitapet.i18n.tr
 import bg.dnevnitapet.model.PhotoMode
 import bg.dnevnitapet.model.StoredImage
 import bg.dnevnitapet.sources.SourceRegistry
@@ -130,7 +125,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import bg.dnevnitapet.i18n.tr
 
 /**
  * Main screen: the pictures as a swipeable gallery (history ← current wallpaper → upcoming),
@@ -540,68 +534,33 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                                     },
                                 )
                             }
-                            Box {
-                                IconButton(onClick = { menuOpen = true }) {
-                                    Icon(Icons.Filled.MoreVert, contentDescription = tr("Още"), tint = Color.White)
-                                }
-                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text(tr("Информация за снимката")) },
-                                        leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                                        onClick = {
-                                            menuOpen = false
-                                            showInfo = true
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(tr("Нагласи изрязването")) },
-                                        leadingIcon = { Icon(Icons.Filled.Crop, contentDescription = null) },
-                                        enabled = !busy,
-                                        onClick = {
-                                            menuOpen = false
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = tr("Още"), tint = Color.White)
+                            }
+                            if (menuOpen) {
+                                val next = remember(st.lastChangeAt, settings, resumeTick) { vm.nextPlanned() }
+                                PictureMenu(
+                                    image = shown,
+                                    title = StoryText.title(shown.candidate, translations.entries),
+                                    mine = shownIsMine,
+                                    busy = busy,
+                                    footer = when {
+                                        !settings.autoChange -> tr("Тапетът е задържан – не се сменя сам")
+                                        next != null -> tr("Следваща смяна: ") + Format.moment(next)
+                                        else -> tr("Готови снимки: {0}", st.queue.size)
+                                    },
+                                    onDismiss = { menuOpen = false },
+                                ) { choice ->
+                                    when (choice) {
+                                        PictureChoice.INFO -> showInfo = true
+                                        PictureChoice.CROP -> {
                                             vm.openCrop(shown)
                                             onNavigate(Screen.CROP)
-                                        },
-                                    )
-                                    if (!shownIsMine) {
-                                        DropdownMenuItem(
-                                            text = { Text(tr("Запази в галерията")) },
-                                            leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
-                                            onClick = {
-                                                menuOpen = false
-                                                saveToGallery(shown)
-                                            },
-                                        )
+                                        }
+                                        PictureChoice.SAVE -> saveToGallery(shown)
+                                        PictureChoice.SHARE -> if (!Share.share(context, shown)) vm.hint(tr("Няма приложение, с което да се сподели"))
+                                        PictureChoice.HIDE -> vm.block(shown.key)
                                     }
-                                    DropdownMenuItem(
-                                        text = { Text(tr("Сподели")) },
-                                        leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
-                                        onClick = {
-                                            menuOpen = false
-                                            if (!Share.share(context, shown)) vm.hint(tr("Няма приложение, с което да се сподели"))
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(tr("Не показвай повече")) },
-                                        leadingIcon = { Icon(Icons.Filled.Block, contentDescription = null) },
-                                        enabled = !busy,
-                                        onClick = {
-                                            menuOpen = false
-                                            vm.block(shown.key)
-                                        },
-                                    )
-                                    HorizontalDivider()
-                                    val next = remember(st.lastChangeAt, settings, resumeTick) { vm.nextPlanned() }
-                                    Text(
-                                        when {
-                                            !settings.autoChange -> tr("Тапетът е задържан – не се сменя сам")
-                                            next != null -> tr("Следваща смяна: ") + Format.moment(next)
-                                            else -> tr("Готови снимки: {0}", st.queue.size)
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                    )
                                 }
                             }
                         }
@@ -657,7 +616,7 @@ fun HomeScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit) {
                                 isCurrent -> {
                                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text(tr("Това е тапетът ти"), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                                    FitText(tr("Това е тапетът ти"), MaterialTheme.typography.titleSmall, Modifier.weight(1f, fill = false))
                                 }
                                 else -> Text(tr("Избери"), maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleMedium)
                             }

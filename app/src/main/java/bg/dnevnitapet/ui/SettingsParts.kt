@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -144,11 +145,20 @@ private fun RowTexts(title: String, subtitle: String, modifier: Modifier = Modif
 
 /** A row that opens its details. */
 @Composable
-internal fun LinkRow(@DrawableRes icon: Int, tint: Tint, title: String, subtitle: String, first: Boolean = false, onClick: () -> Unit) {
+internal fun LinkRow(
+    @DrawableRes icon: Int,
+    tint: Tint,
+    title: String,
+    subtitle: String,
+    first: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val press = remember { MutableInteractionSource() }
     Segment(first, press) {
         Row(
-            Modifier.fillMaxWidth().clickable(press, LocalIndication.current, onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
+            Modifier.fillMaxWidth().clickable(press, LocalIndication.current, enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else 0.45f)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconTile(icon, tint)
@@ -174,6 +184,7 @@ internal fun ToggleRow(
     checked: Boolean,
     first: Boolean = false,
     note: String? = null,
+    enabled: Boolean = true,
     details: (@Composable ColumnScope.() -> Unit)? = null,
     onChange: (Boolean) -> Unit,
 ) {
@@ -181,7 +192,8 @@ internal fun ToggleRow(
     Segment(first, press) {
         Row(
             Modifier.fillMaxWidth()
-                .toggleable(checked, press, LocalIndication.current, role = Role.Switch, onValueChange = onChange)
+                .toggleable(checked, press, LocalIndication.current, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+                .alpha(if (enabled) 1f else 0.45f)
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -261,7 +273,7 @@ internal fun BentoTile(
 
 /**
  * One of a few answers: a whole card instead of a small round button. The chosen one is outlined in
- * orange with a ✓; its [details] (e.g. the time) unfold inside it.
+ * orange with a ✓; [under] stands below the texts, and its [details] (e.g. the time) unfold inside it.
  */
 @Composable
 fun OptionCard(
@@ -271,6 +283,7 @@ fun OptionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
+    under: (@Composable () -> Unit)? = null,
     details: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -287,7 +300,10 @@ fun OptionCard(
                     leading()
                     Spacer(Modifier.width(14.dp))
                 }
-                RowTexts(title, subtitle.orEmpty(), Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    RowTexts(title, subtitle.orEmpty())
+                    under?.invoke()
+                }
                 Spacer(Modifier.width(10.dp))
                 CheckMark(selected)
             }

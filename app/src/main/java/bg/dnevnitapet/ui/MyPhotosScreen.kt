@@ -1,22 +1,20 @@
 package bg.dnevnitapet.ui
 
-import androidx.compose.foundation.layout.height
-import bg.dnevnitapet.R
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.LargeTopAppBar
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,45 +22,41 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Crop
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bg.dnevnitapet.R
+import bg.dnevnitapet.i18n.tr
 import bg.dnevnitapet.model.PhotoMode
 import bg.dnevnitapet.model.StoredImage
 import bg.dnevnitapet.wallpaper.MyPhotos
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import java.io.File
-import bg.dnevnitapet.i18n.tr
 
 /**
  * "Моите снимки": photos picked from the phone's gallery. The app keeps its own copies (the
@@ -98,6 +92,9 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
             if (importing == null && room > 0) {
                 ExtendedFloatingActionButton(
                     onClick = pickPhotos,
+                    shape = RoundedCornerShape(22.dp),
+                    containerColor = SelectedOrange,
+                    contentColor = OnSelectedOrange,
                     icon = { Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null) },
                     text = { Text(tr("Добави снимки")) },
                 )
@@ -106,7 +103,7 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
     ) { padding ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(104.dp),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 96.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -115,70 +112,37 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
                 PhotoModeCard(settings.photoMode, hasPhotos = st.myPhotos.isNotEmpty(), onSelect = vm::setPhotoMode, onAddPhotos = pickPhotos, showAddButton = false)
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    val progress = importing
-                    if (progress != null) {
-                        Text(tr("Добавям снимки… {0} от {1}", progress.first, progress.second), style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.size(6.dp))
-                        LinearProgressIndicator(
-                            progress = { if (progress.second == 0) 0f else progress.first.toFloat() / progress.second },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        if (st.myPhotos.isNotEmpty()) {
-                            Text(
-                                tr("{0} снимки · {1} · до {2}", st.myPhotos.size, if (bytes > 0) Format.megabytes(bytes) else "…", MyPhotos.MAX_PHOTOS),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        Text(
-                            tr("Приложението пази свои копия, нагодени за екрана. Снимките в галерията не се променят и не се трият."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                StorageCard(st.myPhotos.size, bytes, importing, Modifier.padding(top = 8.dp))
             }
             if (st.myPhotos.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    AlbumsSection(vm, st, settings)
+                    AlbumsSection(vm, st, settings, Modifier.padding(top = 4.dp))
                 }
+                item(span = { GridItemSpan(maxLineSpan) }) { PartTitle(tr("Всички снимки"), Modifier.padding(top = 8.dp, bottom = 2.dp)) }
             } else if (importing == null) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(
-                        Icons.Outlined.AddPhotoAlternate,
+                        R.drawable.ic_s_my_photos, Tint.PINK,
                         tr("Още нямаш добавени снимки"),
                         tr("Добави снимки от галерията и те ще се сменят като тапет."),
                     )
                 }
             }
-            items(st.myPhotos, key = { it.key }) { photo ->
+            items(st.myPhotos, key = { it.key }, contentType = { "picture" }) { photo ->
                 val blocked = photo.key in st.blocked
-                Box(Modifier.animateItem().clickable { selected = photo }) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current).data(File(photo.file)).size(320, 700).crossfade(true).build(),
-                        contentDescription = photo.candidate.description.ifBlank { photo.candidate.title },
-                        contentScale = ContentScale.Crop,
-                        alpha = if (blocked) 0.4f else 1f,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(photo.width.toFloat() / photo.height.coerceAtLeast(1))
-                            .clip(RoundedCornerShape(12.dp)),
-                    )
-                    if (photo.key == st.current?.key) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
-                        ) {
-                            Text(
-                                tr("Сега"), color = MaterialTheme.colorScheme.onPrimary,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                    if (blocked) {
-                        Icon(Icons.Filled.Block, contentDescription = tr("Скрита"), tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
-                    }
+                Box(Modifier.animateItem()) {
+                    // (No title over it: these are your own photos, called IMG_1234.)
+                    PictureTile(
+                        File(photo.file),
+                        title = "",
+                        description = photo.candidate.description.ifBlank { photo.candidate.title },
+                        faded = blocked,
+                        badge = when {
+                            blocked -> tr("Скрита")
+                            photo.key == st.current?.key -> tr("Сега")
+                            else -> null
+                        },
+                    ) { selected = photo }
                 }
             }
         }
@@ -187,27 +151,28 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
     selected?.let { photo ->
         val blocked = photo.key in st.blocked
         PhotoSheet(
-            image = photo,
+            picture = File(photo.file),
+            aspect = photo.width.toFloat() / photo.height.coerceAtLeast(1),
             title = photo.candidate.description.ifBlank { photo.candidate.title },
             subtitle = if (blocked) tr("Скрита – не се показва в редуването") else "",
             actions = listOfNotNull(
-                SheetAction(Icons.Outlined.Crop, tr("Нагласи")) {
+                SheetAction(R.drawable.ic_s_crop, Tint.ORANGE, tr("Нагласи")) {
                     vm.openCrop(photo)
                     selected = null
                     onOpenCrop()
                 },
                 if (blocked) {
-                    SheetAction(Icons.Outlined.Visibility, tr("Покажи")) {
+                    SheetAction(R.drawable.ic_s_show, Tint.GREEN, tr("Покажи")) {
                         vm.unblock(photo.key)
                         selected = null
                     }
                 } else {
                     null
                 },
-                SheetAction(Icons.Outlined.Share, tr("Сподели")) {
+                SheetAction(R.drawable.ic_s_share, Tint.BLUE, tr("Сподели")) {
                     if (!Share.share(context, photo)) vm.hint(tr("Няма приложение, с което да се сподели"))
                 },
-                SheetAction(Icons.Outlined.Delete, tr("Махни")) {
+                SheetAction(R.drawable.ic_s_delete, Tint.PINK, tr("Махни")) {
                     vm.removeMine(photo.key)
                     selected = null
                 },
@@ -220,6 +185,50 @@ fun MyPhotosScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCrop: () -> Unit
             },
             onDismiss = { selected = null },
         )
+    }
+}
+
+/** How many photos there are and how much room is left; while photos are added – how far it is. */
+@Composable
+private fun StorageCard(count: Int, bytes: Long, importing: Pair<Int, Int>?, modifier: Modifier = Modifier) {
+    val part by animateFloatAsState(
+        if (importing != null) importing.first.toFloat() / importing.second.coerceAtLeast(1) else count.toFloat() / MyPhotos.MAX_PHOTOS,
+        tween(500, easing = Emphasized),
+        label = "part",
+    )
+    Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconTile(R.drawable.ic_s_memory, Tint.TEAL)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        when {
+                            importing != null -> tr("Добавям снимки… {0} от {1}", importing.first, importing.second)
+                            count == 1 -> tr("1 снимка")
+                            else -> tr("{0} снимки", count)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        listOfNotNull(
+                            tr("Място за още {0}", MyPhotos.MAX_PHOTOS - count),
+                            Format.megabytes(bytes).takeIf { bytes > 0 },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                Box(Modifier.fillMaxWidth(part.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(SelectedOrange))
+            }
+            Text(
+                tr("Приложението пази свои копия. Снимките в галерията ти не се променят и не се трият."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -277,11 +286,7 @@ fun PhotoModeCard(
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
             )
         } else if (mode != PhotoMode.ONLINE && showAddButton) {
-            Button(onClick = onAddPhotos, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (hasPhotos) tr("Добави още снимки") else tr("Избери снимки от телефона"))
-            }
+            MainButton(if (hasPhotos) tr("Добави още снимки") else tr("Избери снимки от телефона"), onAddPhotos, Modifier.fillMaxWidth(), icon = R.drawable.ic_s_my_photos)
         }
         if (mode != PhotoMode.ONLINE && !hasPhotos && importing == null) {
             Text(

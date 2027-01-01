@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Icons "calendar-dots", duotone (MIT, see licenses/Phosphor-MIT.txt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.35"
+        android:pathData="M216 48V88H40V48A8 8 0 0 1 48 40H208A8 8 0 0 1 216 48Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M208 32H184V24A8 8 0 0 0 168 24V32H88V24A8 8 0 0 0 72 24V32H48A16 16 0 0 0 32 48V208A16 16 0 0 0 48 224H208A16 16 0 0 0 224 208V48A16 16 0 0 0 208 32ZM72 48V56A8 8 0 0 0 88 56V48H168V56A8 8 0 0 0 184 56V48H208V80H48V48ZM208 208H48V96H208V208ZM140 132A12 12 0 1 1 128 120 12 12 0 0 1 140 132ZM184 132A12 12 0 1 1 172 120 12 12 0 0 1 184 132ZM96 172A12 12 0 1 1 84 160 12 12 0 0 1 96 172ZM140 172A12 12 0 1 1 128 160 12 12 0 0 1 140 172ZM184 172A12 12 0 1 1 172 160 12 12 0 0 1 184 172Z" />
+</vector>

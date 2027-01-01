@@ -229,6 +229,11 @@ fi
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 tap "История" && shot 09-history 3
+# The wallpaper of now opens from the wide picture at the top, with its actions.
+tap "Сега на телефона" && shot 09a-history-picture 3
+if has_text "Това е тапетът ти" && has_text "Нагласи"; then echo "OK: a picture of the history opens"; else echo "FAIL: the picture of the history did not open"; fi | tee -a "$OUT/summary.txt"
+adb shell input keyevent KEYCODE_BACK
+sleep 1
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 tap "Моите снимки" && shot 09b-my-photos 3
@@ -241,14 +246,20 @@ if grep -q ', Ivan"' /tmp/ui.xml; then echo "OK: the logo's card greets by name"
 echo "== texts on the card:"; grep -oE 'text="[^"]+"' /tmp/ui.xml | head -n 24 || true
 adb shell input swipe 900 650 150 650 300
 shot 09b3-diary 2
-if has_text "Моят дневник"; then echo "OK: the logo's card swipes to Моят дневник"; else echo "FAIL: Моят дневник not shown after the swipe"; fi | tee -a "$OUT/summary.txt"
+if has_text "тапета досега"; then echo "OK: the logo's card swipes to Моят дневник"; else echo "FAIL: Моят дневник not shown after the swipe"; fi | tee -a "$OUT/summary.txt"
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 tap "Архив" && shot 09c-search 3
 # Internet search: type a word, results come from Wikimedia/NASA.
+tap "Търси снимки" && sleep 1
 adb shell input text "Sofia" && sleep 1 && adb shell input keyevent KEYCODE_ENTER
 shot 09d-search-results 10
-if has_text "Нищо не намерих. Опитай с друга дума или провери връзката."; then echo "FAIL: internet search found nothing for Sofia"; else echo "OK: internet search shows results"; fi | tee -a "$OUT/summary.txt"
+if has_text "„Sofia“" && has_text "[0-9]+ снимки.*"; then echo "OK: internet search shows results"; else echo "FAIL: internet search shows nothing for Sofia"; fi | tee -a "$OUT/summary.txt"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+if has_text "Разгледай по теми"; then echo "OK: back from the results goes to the topics"; else echo "FAIL: no topics after back"; fi | tee -a "$OUT/summary.txt"
+tap "Космос" && shot 09e-search-topic 10
+if has_text "„Космос“"; then echo "OK: a topic searches at once"; else echo "FAIL: the topic did not search"; fi | tee -a "$OUT/summary.txt"
 adb shell input keyevent KEYCODE_BACK
 adb shell input keyevent KEYCODE_BACK
 adb shell cmd uimode night yes
@@ -316,8 +327,11 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 # The shift's hours: turn the start hour by one with a slow drag; the dialog stays as it is.
 tap "Промени графика" && sleep 2
-adb shell input swipe 540 1700 540 900 500
-sleep 1
+for i in 1 2 3 4; do
+  has_text "Дневна смяна" && break
+  adb shell input swipe 540 1600 540 900 500
+  sleep 1
+done
 tap "Дневна смяна" && shot 19k-shift-hours 2
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
 adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
@@ -431,7 +445,9 @@ if [ -n "$REL" ]; then
     adb shell input keyevent KEYCODE_HOME
     adb uninstall bg.dnevnitapet > /dev/null 2>&1
     adb install /tmp/published.apk && adb shell am start -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
-    sleep 6
+    sleep 8
+    # (The published version has found a newer one and asks about it first.)
+    if has_text "Later"; then tap "Later" && sleep 2; fi
     tap "English" && sleep 4
     tap "Skip" && sleep 2
     tap "Start" && sleep 30

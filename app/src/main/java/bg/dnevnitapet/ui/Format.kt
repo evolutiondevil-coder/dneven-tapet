@@ -29,6 +29,13 @@ object Format {
         }
     }
 
+    /** The same, shorter: the hour only for yesterday, today and tomorrow ("23 декември" before that). */
+    fun momentShort(ms: Long): String {
+        val date = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
+        val near = ms <= 0 || kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), date)) <= 1
+        return if (near) moment(ms) else date.format(DateTimeFormatter.ofPattern("d MMMM", loc))
+    }
+
     /** A time span in hours and minutes: "8 ч 11 мин", "45 мин", "3 ч". */
     fun duration(ms: Long): String {
         val minutes = ((ms + 59_999) / 60_000).coerceAtLeast(1)

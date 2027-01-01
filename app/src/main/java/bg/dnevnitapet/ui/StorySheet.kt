@@ -5,17 +5,18 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,18 +26,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,22 +44,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import bg.dnevnitapet.Graph
+import bg.dnevnitapet.R
+import bg.dnevnitapet.archive.Thumbs
+import bg.dnevnitapet.i18n.tr
 import bg.dnevnitapet.model.StoredImage
 import bg.dnevnitapet.sources.SourceRegistry
 import bg.dnevnitapet.story.MapTiles
 import bg.dnevnitapet.story.StoryText
 import bg.dnevnitapet.wallpaper.MyPhotos
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import java.io.File
 import java.net.URLEncoder
-import bg.dnevnitapet.i18n.tr
 
 private sealed class Translation {
     data object Off : Translation()
@@ -73,12 +76,13 @@ private sealed class Translation {
 }
 
 /**
- * "Историята на снимката": title, place and story in Bulgarian (translated on the phone), a small
- * map, "Покажи на картата" and "Прочети в Уикипедия". The original text is one tap away.
+ * "Историята на снимката": the picture with its title and place, the story in Bulgarian (translated on
+ * the phone, the original one tap away), a small map, links, and who made it. [onSave] null = the
+ * picture is not on the phone, so there is nothing to save yet.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InfoSheet(image: StoredImage, onDismiss: () -> Unit, onSave: () -> Unit) {
+fun InfoSheet(image: StoredImage, onDismiss: () -> Unit, onSave: (() -> Unit)?) {
     val context = LocalContext.current
     val graph = remember { Graph.get(context) }
     val c = image.candidate
@@ -112,82 +116,107 @@ fun InfoSheet(image: StoredImage, onDismiss: () -> Unit, onSave: () -> Unit) {
         value = graph.places.map(at.first, at.second, MAP_W, MAP_H)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp)
-                .animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(shape = RoundedCornerShape(12.dp), color = SelectedOrange.copy(alpha = 0.16f)) {
-                Text(
-                    if (mine) tr("Твоя снимка") else tr("Историята на снимката"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                )
-            }
-            Text(story.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            if (story.location.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Place, contentDescription = null, tint = SelectedOrange, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(story.location, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-            if (story.description.isNotBlank()) {
-                Text(story.description, style = MaterialTheme.typography.bodyLarge)
-            }
-            TranslationLine(
-                translation,
-                showOriginal,
-                onToggle = { showOriginal = !showOriginal },
-                onDownloadNow = {
-                    anyNetwork = true
-                    retry++
-                },
-            )
+    // The picture itself: the file on the phone, or a small one from its source.
+    val picture = remember(image.file, c.key) { File(image.file).takeIf { image.file.isNotBlank() && it.exists() } ?: Thumbs.url(c, 960) }
 
-            map?.let { (bitmap, view) ->
-                MapPreview(bitmap, view) { openMap(context, place) }
-            }
-            if (!mine) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (place.isNotBlank()) {
-                        Button(
-                            onClick = { openMap(context, place) },
-                            colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
-                        ) { Text(tr("Покажи на картата")) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Box {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                    .animateContentSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StoryHeader(picture, story.title, story.location, if (mine) tr("Твоя снимка") else tr("Историята на снимката"))
+                if (story.description.isNotBlank()) {
+                    Text(story.description.keepDash(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 6.dp))
+                }
+                TranslationLine(
+                    translation,
+                    showOriginal,
+                    onToggle = { showOriginal = !showOriginal },
+                    onDownloadNow = {
+                        anyNetwork = true
+                        retry++
+                    },
+                )
+
+                Pieces {
+                    var first = true
+                    fun isFirst() = first.also { first = false }
+                    if (!mine && place.isNotBlank()) {
+                        map?.let { (bitmap, view) -> Segment(isFirst()) { MapPreview(bitmap, view) { openMap(context, place) } } }
+                        LinkRow(R.drawable.ic_s_place, Tint.ORANGE, tr("Покажи на картата"), story.location.ifBlank { place }, isFirst()) { openMap(context, place) }
                     }
-                    OutlinedButton(onClick = {
-                        val q = URLEncoder.encode(StoryText.wikipediaQuery(story), "UTF-8")
-                        open(context, "https://bg.wikipedia.org/w/index.php?search=$q")
-                    }) { Text(tr("Прочети в Уикипедия")) }
+                    if (!mine) {
+                        LinkRow(R.drawable.ic_s_story, Tint.BLUE, tr("Прочети в Уикипедия"), tr("Търси мястото и историята му"), isFirst()) {
+                            val q = URLEncoder.encode(StoryText.wikipediaQuery(story), "UTF-8")
+                            open(context, "https://bg.wikipedia.org/w/index.php?search=$q")
+                        }
+                    }
+                    if (c.infoUrl.isNotBlank()) {
+                        LinkRow(R.drawable.ic_s_browser, Tint.PURPLE, tr("Научи повече"), tr("Отваря страницата на снимката"), isFirst()) { open(context, c.infoUrl) }
+                    }
+                    if (!mine && onSave != null) {
+                        LinkRow(R.drawable.ic_s_save, Tint.GREEN, tr("Запази в галерията"), tr("В пълен размер"), isFirst(), onClick = onSave)
+                    }
                 }
-            }
-            val credit = listOf(c.author.takeIf { it.isNotBlank() }?.let { tr("Снимка: {0}", it) }, SourceRegistry.name(c.sourceId).takeIf { !mine })
-                .filterNotNull().joinToString(" · ") + if (c.date.isNotBlank()) " · " + Format.date(c.date) else ""
-            if (credit.isNotBlank()) {
-                Text(credit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
 
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            Text(
-                tr("Размер {0} × {1}", image.width, image.height) +
-                    if (c.copyright.isNotBlank() && c.copyright.removePrefix("©").trim() != c.author) " · ${c.copyright}" else "",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (c.infoUrl.isNotBlank()) TextButton(onClick = { open(context, c.infoUrl) }) { Text(tr("Научи повече")) }
-                if (!mine) TextButton(onClick = onSave) { Text(tr("Запази в галерията")) }
-            }
-            if (!mine) {
-                Text(
-                    tr("Снимката е собственост на автора си. Използва се само като личен тапет."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                // Who made it, where it comes from, when and how large it is.
+                val copyright = c.copyright.takeIf { it.isNotBlank() && it.removePrefix("©").trim() != c.author }
+                val facts = listOfNotNull(
+                    c.author.takeIf { it.isNotBlank() }?.let { tr("Автор") to it },
+                    if (mine) null else tr("Източник") to SourceRegistry.name(c.sourceId),
+                    c.date.takeIf { it.isNotBlank() }?.let { tr("Дата") to Format.date(it) },
+                    if (image.width > 0) tr("Размер") to "${image.width} × ${image.height}" else null,
+                    copyright?.let { tr("Права") to it },
                 )
+                if (facts.isNotEmpty()) {
+                    Pieces {
+                        facts.forEachIndexed { i, (name, value) ->
+                            Segment(first = i == 0) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                                    Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.width(20.dp))
+                                    Text(value, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!mine) Hint(tr("Снимката е собственост на автора си. Използва се само като личен тапет."))
+            }
+            MessageHost(Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
+    }
+}
+
+/** The wide picture at the top of the story, with the title and the place on it. */
+@Composable
+private fun StoryHeader(picture: Any?, title: String, place: String, label: String) {
+    val context = LocalContext.current
+    Box(Modifier.fillMaxWidth().heightIn(min = 216.dp).clip(RoundedCornerShape(26.dp)).background(Tint.GRAY.brush)) {
+        if (picture != null) {
+            AsyncImage(
+                model = remember(picture) { ImageRequest.Builder(context).data(picture).size(1080).crossfade(true).build() },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+        PictureBadge(label, Modifier.padding(14.dp))
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f), Color.Black.copy(alpha = 0.78f))))
+                .padding(start = 16.dp, end = 16.dp, top = 52.dp, bottom = 15.dp),
+        ) {
+            Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            if (place.isNotBlank()) {
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Place, contentDescription = null, tint = SelectedOrange, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(place, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleSmall)
+                }
             }
         }
     }
@@ -203,20 +232,23 @@ private fun TranslationLine(t: Translation, showOriginal: Boolean, onToggle: () 
             Spacer(Modifier.width(8.dp))
             Text(tr("Превеждам на български…"), style = MaterialTheme.typography.bodySmall, color = muted)
         }
-        is Translation.Done -> Text(
-            if (showOriginal) tr("Оригиналният текст · Покажи на български") else tr("Преведено автоматично · Покажи оригинала"),
-            style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.Underline),
-            color = muted,
-            modifier = Modifier.clickable(onClick = onToggle).padding(vertical = 4.dp),
-        )
-        Translation.NeedsWifi -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                tr("Преводът на български ще се изтегли при Wi-Fi – еднократно, около 30 MB."),
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
-            )
-            TextButton(onClick = onDownloadNow, contentPadding = ButtonDefaults.TextButtonContentPadding) { Text(tr("Изтегли сега")) }
+        is Translation.Done -> Surface(
+            onClick = onToggle,
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Row(Modifier.padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconTile(R.drawable.ic_s_translate, Tint.TEAL, 26.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(if (showOriginal) tr("Покажи на български") else tr("Преведено автоматично · Покажи оригинала"), style = MaterialTheme.typography.labelLarge)
+            }
         }
+        Translation.NeedsWifi -> StatusCard(
+            ok = false,
+            title = tr("Превод на български"),
+            text = tr("Ще се изтегли при Wi-Fi – еднократно, около 30 MB."),
+            action = tr("Изтегли сега") to onDownloadNow,
+        )
     }
 }
 
@@ -224,13 +256,13 @@ private fun TranslationLine(t: Translation, showOriginal: Boolean, onToggle: () 
 private fun MapPreview(bitmap: Bitmap, view: MapTiles.View, onClick: () -> Unit) {
     val image = remember(bitmap) { bitmap.asImageBitmap() }
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        Modifier.fillMaxWidth().height(132.dp).clickable(onClick = onClick),
     ) {
-        Image(image, contentDescription = tr("Карта"), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(120.dp))
+        Image(image, contentDescription = tr("Карта"), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(132.dp))
         // The pin where the place is (the map is cropped to the box from the middle).
         val density = LocalDensity.current
         val boxW = with(density) { maxWidth.toPx() }
-        val boxH = with(density) { 120.dp.toPx() }
+        val boxH = with(density) { 132.dp.toPx() }
         val scale = maxOf(boxW / bitmap.width, boxH / bitmap.height)
         val x = (view.pinX - bitmap.width / 2f) * scale + boxW / 2f
         val y = (view.pinY - bitmap.height / 2f) * scale + boxH / 2f
@@ -264,6 +296,6 @@ private fun openMap(context: android.content.Context, place: String) {
     if (!ok) open(context, "https://www.openstreetmap.org/search?query=" + Uri.encode(place))
 }
 
-/** Size of the map drawn behind the 120 dp box (cropped from the middle). */
+/** Size of the map drawn behind the 132 dp box (cropped from the middle). */
 private const val MAP_W = 900
 private const val MAP_H = 300

@@ -1,6 +1,8 @@
 package bg.dnevnitapet.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,21 +19,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,11 +47,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import bg.dnevnitapet.R
 import bg.dnevnitapet.i18n.tr
@@ -66,6 +63,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What the "Днес" / "Моят дневник" panel shows (worked out by the caller). */
 class TodayInfo(
@@ -93,6 +91,8 @@ class TodayInfo(
     val work: Pair<String, String>,
 )
 
+/** The pieces of the card. */
+private val BoxShape = RoundedCornerShape(22.dp)
 private val CardColor = Color(0xF51F1915)
 private val BoxColor = Color(0xFF2E2722)
 private val Muted = Color(0xFFB8A99D)
@@ -100,7 +100,7 @@ private val Accent = Color(0xFFFFB74D)
 private val Soft = Color(0xFFD8CBC0)
 
 /**
- * A tap on the logo: a card with two pages, changed by swiping – "Днес" (greeting, an event from
+ * A tap on the logo: a card with two pages, changed by swiping or with the switch on top – "Днес" (greeting, an event from
  * history on today's date, the current wallpaper – a tap opens its story – and how long until the
  * next one) and "Моят дневник" (numbers about the wallpapers).
  */
@@ -115,27 +115,21 @@ fun TodayPanel(
     modifier: Modifier = Modifier,
 ) {
     val pager = rememberPagerState(pageCount = { 2 })
-    Surface(shape = RoundedCornerShape(24.dp), color = CardColor, contentColor = Color.White, shadowElevation = 10.dp, modifier = modifier) {
-        Column(Modifier.padding(vertical = 16.dp)) {
+    val scope = rememberCoroutineScope()
+    Surface(shape = RoundedCornerShape(30.dp), color = CardColor, contentColor = Color.White, shadowElevation = 10.dp, modifier = modifier) {
+        Column(Modifier.padding(top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SlidingSwitch(
+                listOf(tr("Днес"), tr("Моят дневник")),
+                selected = pager.targetPage,
+                onSelect = { scope.launch { pager.animateScrollToPage(it, animationSpec = tween(380, easing = Emphasized)) } },
+                modifier = Modifier.padding(horizontal = 12.dp),
+                track = BoxColor,
+                ink = Soft,
+            )
             HorizontalPager(state = pager, verticalAlignment = Alignment.Top) { page ->
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (page == 0) TodayPage(info, onStory, onWork) else DiaryPage(info, onFavorites, onHistory)
                 }
-            }
-            // Which page: two dots, and where the other one is.
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                repeat(2) { i ->
-                    Box(
-                        Modifier.padding(horizontal = 3.dp).size(if (pager.currentPage == i) 8.dp else 6.dp).clip(CircleShape)
-                            .background(if (pager.currentPage == i) SelectedOrange else Color.White.copy(alpha = 0.35f)),
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    if (pager.currentPage == 0) tr("Плъзни за „Моят дневник“") else tr("← Днес"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Muted,
-                )
             }
         }
     }
@@ -143,7 +137,7 @@ fun TodayPanel(
 
 @Composable
 private fun TodayPage(info: TodayInfo, onStory: () -> Unit, onWork: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(
             painterResource(R.mipmap.ic_launcher_background),
             contentDescription = null,
@@ -168,7 +162,7 @@ private fun TodayPage(info: TodayInfo, onStory: () -> Unit, onWork: () -> Unit) 
 @Composable
 private fun WorkRow(lines: Pair<String, String>, onWork: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BoxColor)
+        Modifier.fillMaxWidth().clip(BoxShape).background(BoxColor)
             .clickable(onClickLabel = tr("Работно време"), onClick = onWork)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -184,26 +178,26 @@ private fun WorkRow(lines: Pair<String, String>, onWork: () -> Unit) {
     }
 }
 
-/** "На този ден": the year, what happened and a link to Wikipedia. */
+/** "На този ден": the year, what happened; a tap opens it in Wikipedia. */
 @Composable
 private fun FactBox(fact: DayFact) {
     val uri = LocalUriHandler.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BoxColor).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        Modifier.fillMaxWidth().clip(BoxShape).background(BoxColor)
+            .clickable(onClickLabel = tr("Прочети още в Уикипедия")) { runCatching { uri.openUri(fact.link) } }
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(tr("На този ден"), style = MaterialTheme.typography.labelMedium, color = Muted)
-        Text(DayPage.yearLabel(fact.year, fact.lang), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Accent)
-        Text(fact.text, style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
-        Text(
-            tr("Прочети още в Уикипедия ›"),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
-            color = SelectedOrange,
-            modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(8.dp))
-                .clickable { runCatching { uri.openUri(fact.link) } }
-                .padding(vertical = 4.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(R.drawable.ic_s_calendar, Tint.ORANGE, 44.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("На този ден"), style = MaterialTheme.typography.labelMedium, color = Muted)
+                Text(DayPage.yearLabel(fact.year, fact.lang), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Accent)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = Muted)
+        }
+        Text(fact.text.keepDash(), style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
     }
 }
 
@@ -212,7 +206,7 @@ private fun FactBox(fact: DayFact) {
 private fun CurrentWallpaper(info: TodayInfo, onStory: () -> Unit) {
     val has = info.currentTitle != null
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BoxColor)
+        Modifier.fillMaxWidth().clip(BoxShape).background(BoxColor)
             .then(if (has) Modifier.clickable(onClickLabel = tr("Историята на снимката"), onClick = onStory) else Modifier)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -222,7 +216,7 @@ private fun CurrentWallpaper(info: TodayInfo, onStory: () -> Unit) {
                 model = ImageRequest.Builder(LocalContext.current).data(File(info.currentFile)).size(240).crossfade(true).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f)),
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f)),
             )
             Spacer(Modifier.width(12.dp))
         } else {
@@ -268,15 +262,15 @@ private fun NextPicture(info: TodayInfo) {
         left < 24 * 3_600_000L -> tr("Следващата снимка – след {0}", Format.duration(left))
         else -> tr("Следващата снимка – {0}", Format.moment(info.nextAt))
     }
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(line, style = MaterialTheme.typography.bodySmall, color = Soft, modifier = Modifier.weight(1f))
+            Text(line.keepDash(), style = MaterialTheme.typography.bodySmall, color = Soft, modifier = Modifier.weight(1f))
             Text(tr("Готови: {0}", info.ready), style = MaterialTheme.typography.bodySmall, color = Soft)
         }
         if (info.autoChange && info.nextAt > info.changedAt && info.changedAt > 0) {
             val part = ((now - info.changedAt).toFloat() / (info.nextAt - info.changedAt)).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.14f))) {
-                Box(Modifier.fillMaxWidth(part).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(SelectedOrange))
+            Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.14f))) {
+                Box(Modifier.fillMaxWidth(part).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(SelectedOrange))
             }
         }
     }
@@ -284,56 +278,50 @@ private fun NextPicture(info: TodayInfo) {
 
 @Composable
 private fun DiaryPage(info: TodayInfo, onFavorites: () -> Unit, onHistory: () -> Unit) {
-    Text(tr("Моят дневник"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat(info.shownCount.toString(), tr("тапета досега"), Modifier.weight(1f))
-        Stat(info.favorites.toString(), tr("любими"), Modifier.weight(1f))
-        Stat(info.streak.toString(), if (info.streak == 1) tr("ден поред") else tr("дни поред"), Modifier.weight(1f))
+        Stat(R.drawable.ic_s_picture, Tint.BLUE, info.shownCount.toString(), tr("тапета досега"), Modifier.weight(1f))
+        Stat(R.drawable.ic_s_like, Tint.PINK, info.favorites.toString(), tr("любими"), Modifier.weight(1f))
+        Stat(R.drawable.ic_s_streak, Tint.ORANGE, info.streak.toString(), if (info.streak == 1) tr("ден поред") else tr("дни поред"), Modifier.weight(1f))
     }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BoxColor).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+    Column(Modifier.fillMaxWidth().clip(BoxShape).background(BoxColor).padding(vertical = 4.dp)) {
         if (info.topCategories.isEmpty()) {
-            Text(tr("Харесвай снимки с ♥ и тук ще видиш какво обичаш най-много."), style = MaterialTheme.typography.bodySmall, color = Soft)
+            Text(
+                tr("Харесвай снимки с ♥ и тук ще видиш какво обичаш най-много."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Soft,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            )
         } else {
-            DiaryLine(tr("Най-харесвани: "), info.topCategories.joinToString(tr(" и ")))
+            DiaryLine(tr("Най-харесвани"), info.topCategories.joinToString(tr(" и ")))
         }
-        info.topSource?.let { DiaryLine(tr("Любим източник: "), SourceRegistry.name(it)) }
-        if (info.firstDay.isNotBlank()) DiaryLine(tr("С приложението си от: "), Format.date(info.firstDay))
+        info.topSource?.let { DiaryLine(tr("Любим източник"), SourceRegistry.name(it)) }
+        if (info.firstDay.isNotBlank()) DiaryLine(tr("С приложението си от"), Format.date(info.firstDay))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
-            onClick = onFavorites,
-            colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
-            modifier = Modifier.weight(1f).height(46.dp),
-        ) { Text(tr("Виж любимите"), maxLines = 1, softWrap = false) }
-        OutlinedButton(
-            onClick = onHistory,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-            modifier = Modifier.weight(1f).height(46.dp),
-        ) { Text(tr("Виж историята"), maxLines = 1, softWrap = false) }
+        MainButton(tr("Виж любимите"), onFavorites, Modifier.weight(1f))
+        Surface(onClick = onHistory, shape = RoundedCornerShape(20.dp), color = BoxColor, contentColor = Color.White, modifier = Modifier.weight(1f)) {
+            Box(Modifier.heightIn(min = 54.dp).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                Text(tr("Виж историята"), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+            }
+        }
     }
 }
 
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(BoxColor).padding(12.dp)) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Accent)
+private fun Stat(@DrawableRes icon: Int, tint: Tint, value: String, label: String, modifier: Modifier) {
+    Column(modifier.clip(BoxShape).background(BoxColor).padding(12.dp)) {
+        IconTile(icon, tint, 36.dp)
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = Soft, maxLines = 2)
     }
 }
 
 @Composable
 private fun DiaryLine(label: String, value: String) {
-    Text(
-        buildAnnotatedString {
-            append(label)
-            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) { append(value) }
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = Soft,
-    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Muted)
+        Text(value, style = MaterialTheme.typography.titleMedium)
+    }
 }
 
 /** Category names for the diary. */

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,24 +24,21 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,9 +51,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import bg.dnevnitapet.R
+import bg.dnevnitapet.i18n.tr
 import bg.dnevnitapet.model.Album
 import bg.dnevnitapet.model.LibraryState
 import bg.dnevnitapet.model.PhotoMode
@@ -66,43 +65,33 @@ import bg.dnevnitapet.model.WallpaperTarget
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import java.io.File
-import bg.dnevnitapet.R
-import bg.dnevnitapet.i18n.tr
 
 /**
  * "Албуми" (optional): own photos in albums; the home and the lock screen can each take their
  * own album. Off until switched on; with it off all own photos take turns as before.
  */
 @Composable
-fun AlbumsSection(vm: MainViewModel, st: LibraryState, s: Settings) {
+fun AlbumsSection(vm: MainViewModel, st: LibraryState, s: Settings, modifier: Modifier = Modifier) {
     var openAlbum by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf(false) }
-    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.fillMaxWidth().toggleable(value = s.albumsOn, role = Role.Switch, onValueChange = vm::setAlbumsOn)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconTile(R.drawable.ic_s_my_photos, Tint.BLUE)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Албуми"), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        tr("Подреди снимките си в албуми и избери кой къде да се показва"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OptionalNote(tr("По избор"), Modifier.padding(top = 7.dp))
-                }
-                Spacer(Modifier.width(8.dp))
-                AppSwitch(s.albumsOn, onCheckedChange = null)
-            }
-            if (s.albumsOn) {
+    // Which screen an album is being chosen for (true = the lock screen).
+    var choosing by remember { mutableStateOf<Boolean?>(null) }
+    fun nameOf(id: String) = st.albums.firstOrNull { it.id == id }?.name ?: tr("Всички мои снимки")
+    Pieces(modifier) {
+        ToggleRow(
+            R.drawable.ic_s_album, Tint.BLUE,
+            tr("Албуми"),
+            tr("Отделни снимки за началния и за заключения екран"),
+            checked = s.albumsOn,
+            first = true,
+            note = tr("По избор"),
+            onChange = vm::setAlbumsOn,
+        )
+        Reveal(s.albumsOn) {
+            Segment {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(bottom = 8.dp),
                 ) {
                     items(st.albums, key = { it.id }) { a ->
                         AlbumTile(
@@ -116,46 +105,34 @@ fun AlbumsSection(vm: MainViewModel, st: LibraryState, s: Settings) {
                             },
                         ) { openAlbum = a.id }
                     }
-                    item {
-                        Column(Modifier.width(120.dp).clickable { naming = true }) {
-                            Box(
-                                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp))
-                                    .border(2.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp)) }
-                            Text(tr("Нов албум"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
-                        }
-                    }
+                    item { NewAlbumTile { naming = true } }
                 }
-                if (st.albums.isNotEmpty()) {
-                    ScreenAlbumRow(Icons.Outlined.Home, tr("Начален екран"), s.homeAlbum, st.albums) { vm.setScreenAlbum(lock = false, it) }
-                    ScreenAlbumRow(Icons.Outlined.Lock, tr("Заключен екран"), s.lockAlbum, st.albums) { vm.setScreenAlbum(lock = true, it) }
-                    val hint = when {
-                        s.photoMode == PhotoMode.ONLINE -> tr("Албумите важат, когато се въртят твоите снимки („Моите снимки“ или „Смесено“ отгоре).")
-                        s.lockAlbum.isNotBlank() && s.target != WallpaperTarget.BOTH ->
-                            tr("За албум на заключения екран избери „И двата“ в Настройки → Къде да се слага.")
-                        else -> null
-                    }
-                    if (hint != null) {
-                        Text(
-                            hint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        )
-                    }
-                } else {
-                    Text(
-                        tr("Направи първия си албум с „Нов албум“."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                    )
+                if (st.albums.isEmpty()) Hint(tr("Направи първия си албум с „Нов албум“."), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp))
+            }
+            if (st.albums.isNotEmpty()) {
+                LinkRow(R.drawable.ic_s_home, Tint.ORANGE, tr("Начален екран"), nameOf(s.homeAlbum)) { choosing = false }
+                LinkRow(R.drawable.ic_s_lock, Tint.INDIGO, tr("Заключен екран"), nameOf(s.lockAlbum)) { choosing = true }
+                val hint = when {
+                    s.photoMode == PhotoMode.ONLINE -> tr("Албумите важат, когато се въртят твоите снимки („Моите снимки“ или „Смесено“ отгоре).")
+                    s.lockAlbum.isNotBlank() && s.target != WallpaperTarget.BOTH ->
+                        tr("За албум на заключения екран избери „И двата“ в Настройки → Къде да се слага.")
+                    else -> null
                 }
+                if (hint != null) Segment { Hint(hint, Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) }
             }
         }
     }
 
+    choosing?.let { lock ->
+        PickSheet(
+            if (lock) R.drawable.ic_s_lock else R.drawable.ic_s_home,
+            if (lock) Tint.INDIGO else Tint.ORANGE,
+            if (lock) tr("Заключен екран") else tr("Начален екран"),
+            listOf("" to tr("Всички мои снимки")) + st.albums.map { it.id to it.name },
+            selected = (if (lock) s.lockAlbum else s.homeAlbum).takeIf { id -> st.albums.any { it.id == id } }.orEmpty(),
+            onDismiss = { choosing = null },
+        ) { vm.setScreenAlbum(lock = lock, it) }
+    }
     if (naming) {
         NameDialog(title = tr("Нов албум"), initial = "", onDismiss = { naming = false }) { name ->
             naming = false
@@ -170,12 +147,8 @@ fun AlbumsSection(vm: MainViewModel, st: LibraryState, s: Settings) {
 
 @Composable
 private fun AlbumTile(album: Album, cover: String?, badge: String?, onClick: () -> Unit) {
-    Column(Modifier.width(120.dp).clickable(onClick = onClick)) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .then(if (badge != null) Modifier.border(3.dp, SelectedOrange, RoundedCornerShape(18.dp)) else Modifier),
-        ) {
+    Column(Modifier.width(120.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
             if (cover != null) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current).data(File(cover)).size(300, 300).crossfade(true).build(),
@@ -184,49 +157,32 @@ private fun AlbumTile(album: Album, cover: String?, badge: String?, onClick: () 
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Center).size(32.dp))
+                Box(Modifier.align(Alignment.Center)) { IconTile(R.drawable.ic_s_album, Tint.GRAY, 46.dp) }
             }
-            if (badge != null) {
-                Surface(shape = RoundedCornerShape(10.dp), color = SelectedOrange, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                    Text(badge, color = OnSelectedOrange, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
-                }
-            }
+            if (badge != null) PictureBadge(badge, Modifier.align(Alignment.TopStart).padding(8.dp))
         }
-        Text(album.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-        Text("${album.keys.size} ${if (album.keys.size == 1) tr("снимка") else tr("снимки")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(album.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp, start = 4.dp))
+        Text(
+            "${album.keys.size} ${if (album.keys.size == 1) tr("снимка") else tr("снимки")}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+        )
     }
 }
 
-/** "Начален екран · Пътувания [Смени]" with a menu of the albums. */
 @Composable
-private fun ScreenAlbumRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, albumId: String, albums: List<Album>, onSelect: (String) -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = SelectedOrange)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                albums.firstOrNull { it.id == albumId }?.name ?: tr("Всички мои снимки"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Box {
-            TextButton(onClick = { menu = true }) { Text(tr("Смени")) }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(tr("Всички мои снимки")) }, onClick = {
-                    menu = false
-                    onSelect("")
-                })
-                albums.forEach { a ->
-                    DropdownMenuItem(text = { Text(a.name) }, onClick = {
-                        menu = false
-                        onSelect(a.id)
-                    })
-                }
+private fun NewAlbumTile(onClick: () -> Unit) {
+    Column(Modifier.width(120.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(SelectedOrange), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = OnSelectedOrange, modifier = Modifier.size(28.dp))
             }
         }
+        Text(tr("Нов албум"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 7.dp, start = 4.dp))
     }
 }
 
@@ -239,27 +195,32 @@ private fun AlbumSheet(vm: MainViewModel, album: Album, st: LibraryState, onDism
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    Text(album.name, style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconTile(R.drawable.ic_s_album, Tint.BLUE, 48.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(album.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        tr("Докосни снимка, за да я сложиш в албума или да я махнеш"),
+                        tr("Докосни снимка, за да я добавиш или махнеш"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = { renaming = true }) { Text(tr("Преименувай")) }
+                IconButton(onClick = { renaming = true }) { Icon(Icons.Outlined.Edit, contentDescription = tr("Преименувай")) }
+                IconButton(onClick = { deleting = true }) {
+                    Icon(Icons.Outlined.Delete, contentDescription = tr("Изтрий албума"), tint = MaterialTheme.colorScheme.error)
+                }
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(96.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.heightIn(max = 460.dp).padding(top = 12.dp),
+                modifier = Modifier.weight(1f, fill = false).padding(top = 14.dp).clip(RoundedCornerShape(18.dp)),
             ) {
                 items(st.myPhotos, key = { it.key }) { photo ->
                     val inside = photo.key in album.keys
                     Box(
-                        Modifier.aspectRatio(photo.width.toFloat() / photo.height.coerceAtLeast(1)).clip(RoundedCornerShape(12.dp))
+                        Modifier.aspectRatio(photo.width.toFloat() / photo.height.coerceAtLeast(1)).clip(RoundedCornerShape(18.dp))
                             .clickable { vm.toggleInAlbum(album.id, photo.key) },
                     ) {
                         AsyncImage(
@@ -280,10 +241,7 @@ private fun AlbumSheet(vm: MainViewModel, album: Album, st: LibraryState, onDism
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { deleting = true }) { Text(tr("Изтрий албума"), color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text(tr("Готово")) }
-            }
+            MainButton(tr("Готово"), onDismiss, Modifier.fillMaxWidth().padding(vertical = 14.dp))
         }
     }
     if (renaming) {
@@ -293,18 +251,18 @@ private fun AlbumSheet(vm: MainViewModel, album: Album, st: LibraryState, onDism
         }
     }
     if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(tr("Да изтрия ли „{0}“?", album.name)) },
-            text = { Text(tr("Снимките остават в „Моите снимки“ – трие се само албумът.")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = false
-                    vm.deleteAlbum(album.id)
-                    onDismiss()
-                }) { Text(tr("Изтрий")) }
+        AskDialog(
+            R.drawable.ic_s_delete, Tint.PINK,
+            title = tr("Да изтрия ли „{0}“?", album.name),
+            text = tr("Снимките остават в „Моите снимки“ – трие се само албумът."),
+            confirm = tr("Изтрий"),
+            danger = true,
+            onConfirm = {
+                deleting = false
+                vm.deleteAlbum(album.id)
+                onDismiss()
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("Отказ")) } },
+            onDismiss = { deleting = false },
         )
     }
 }
@@ -312,18 +270,25 @@ private fun AlbumSheet(vm: MainViewModel, album: Album, st: LibraryState, onDism
 @Composable
 private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(30) },
-                placeholder = { Text(tr("напр. Пътувания")) },
-                singleLine = true,
-            )
-        },
-        confirmButton = { TextButton(onClick = { onDone(name) }, enabled = name.isNotBlank()) { Text(tr("Готово")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отказ")) } },
-    )
+    AskDialog(
+        R.drawable.ic_s_album, Tint.BLUE,
+        title = title,
+        text = null,
+        confirm = tr("Готово"),
+        enabled = name.isNotBlank(),
+        onConfirm = { onDone(name) },
+        onDismiss = onDismiss,
+    ) {
+        TextField(
+            value = name,
+            onValueChange = { name = it.take(30) },
+            placeholder = { Text(tr("напр. Пътувания")) },
+            singleLine = true,
+            shape = RoundedCornerShape(20.dp),
+            colors = softFieldColors(),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onDone(name) }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }

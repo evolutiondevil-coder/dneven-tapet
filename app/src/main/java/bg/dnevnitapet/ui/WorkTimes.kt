@@ -30,11 +30,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,10 +59,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import bg.dnevnitapet.R
 import bg.dnevnitapet.i18n.tr
 import bg.dnevnitapet.work.Span
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 private const val WHEEL_ROWS = 5
 private val WheelRow = 40.dp
@@ -93,18 +91,22 @@ fun TimeRangeDialog(
     val span = Span(from, to)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 460.dp).fillMaxWidth(),
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
-                Text(title, style = MaterialTheme.typography.headlineSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(R.drawable.ic_s_hours, Tint.ORANGE, 48.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                }
                 if (note != null) {
                     Text(
-                        note,
+                        note.keepDash(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 12.dp),
                     )
                 }
                 Spacer(Modifier.height(18.dp))
@@ -157,12 +159,8 @@ fun TimeRangeDialog(
                 }
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(48.dp)) { Text(tr("Отказ")) }
-                    Button(
-                        onClick = { onDone(span) },
-                        colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
-                        modifier = Modifier.weight(1f).height(48.dp),
-                    ) { Text(tr("Запази")) }
+                    SoftButton(tr("Отказ"), onDismiss, Modifier.weight(1f))
+                    MainButton(tr("Запази"), { onDone(span) }, Modifier.weight(1f))
                 }
             }
         }
@@ -176,19 +174,15 @@ fun TimeDialog(title: String, initial: Int, onDismiss: () -> Unit, onDone: (Int)
     val step = if (initial % MINUTE_STEP == 0) MINUTE_STEP else 1
     var minutes by remember { mutableIntStateOf(initial) }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(14.dp))
                 TimeWheels(null, minutes, { minutes = it }, step = step)
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(48.dp)) { Text(tr("Отказ")) }
-                    Button(
-                        onClick = { onDone(minutes) },
-                        colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
-                        modifier = Modifier.weight(1f).height(48.dp),
-                    ) { Text(tr("Запази")) }
+                    SoftButton(tr("Отказ"), onDismiss, Modifier.weight(1f))
+                    MainButton(tr("Запази"), { onDone(minutes) }, Modifier.weight(1f))
                 }
             }
         }

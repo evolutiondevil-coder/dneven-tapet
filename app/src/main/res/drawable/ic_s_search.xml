@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Icons "magnifying-glass", duotone (MIT, see licenses/Phosphor-MIT.txt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.35"
+        android:pathData="M192 112A80 80 0 1 1 112 32 80 80 0 0 1 192 112Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M229.66 218.34L179.6 168.28A88.21 88.21 0 1 0 168.28 179.59L218.34 229.66A8 8 0 0 0 229.66 218.34ZM40 112A72 72 0 1 1 112 184 72.08 72.08 0 0 1 40 112Z" />
+</vector>

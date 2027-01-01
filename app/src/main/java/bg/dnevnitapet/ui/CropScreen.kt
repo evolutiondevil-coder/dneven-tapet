@@ -1,34 +1,42 @@
 package bg.dnevnitapet.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.outlined.OpenWith
+import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,12 +46,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -51,11 +66,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bg.dnevnitapet.i18n.tr
 import bg.dnevnitapet.image.ImageProcessor
 import bg.dnevnitapet.image.VariantChooser
 import kotlin.math.max
 import kotlin.math.roundToInt
-import bg.dnevnitapet.i18n.tr
 
 /**
  * "Нагласи": the whole picture with a frame the shape of the phone screen. Drag to move the picture,
@@ -73,7 +88,7 @@ fun CropScreen(vm: MainViewModel, onClose: () -> Unit) {
     // Opened without a picture (e.g. the app was restarted by the system): go back.
     if (state is MainViewModel.CropState.Idle) LaunchedEffect(Unit) { onClose() }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(Backdrop)) {
         when (val s = state) {
             is MainViewModel.CropState.Ready -> CropEditor(s, busy, onCancel = close, onApply = { vm.applyCrop(it, onClose) })
             is MainViewModel.CropState.Error -> Column(
@@ -82,10 +97,10 @@ fun CropScreen(vm: MainViewModel, onClose: () -> Unit) {
             ) {
                 Text(s.message, color = Color.White, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
-                OutlinedButton(onClick = close) { Text(tr("Назад"), color = Color.White) }
+                MainButton(tr("Назад"), close, Modifier.width(180.dp))
             }
             else -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = Color.White)
+                CircularProgressIndicator(color = SelectedOrange)
                 Spacer(Modifier.height(16.dp))
                 Text(tr("Изтеглям снимката в пълен размер…"), color = Color.White)
             }
@@ -108,8 +123,8 @@ private fun CropEditor(
         // Room for the title and hint above the frame and the buttons below it, plus the system bars.
         val statusTop = WindowInsets.statusBars.getTop(density).toFloat()
         val navBottom = WindowInsets.navigationBars.getBottom(density).toFloat()
-        val topSpace = statusTop + with(density) { 120.dp.toPx() }
-        val bottomSpace = navBottom + with(density) { 150.dp.toPx() }
+        val topSpace = statusTop + with(density) { 124.dp.toPx() }
+        val bottomSpace = navBottom + with(density) { 116.dp.toPx() }
 
         // The frame has the phone screen's shape and fills the free space.
         val aspect = s.screenWidth.toFloat() / s.screenHeight
@@ -148,8 +163,21 @@ private fun CropEditor(
         var scale by remember(start) { mutableFloatStateOf(start.first) }
         var offset by remember(start) { mutableStateOf(start.second) }
 
+        val outside = remember { Path() }
+        // The thirds appear under the finger and fade away.
+        var touched by remember { mutableStateOf(false) }
+        val lines by animateFloatAsState(if (touched) 1f else 0f, tween(if (touched) 120 else 600), label = "lines")
+
         Canvas(
             Modifier.fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        touched = true
+                        do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed })
+                        touched = false
+                    }
+                }
                 .pointerInput(start) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
                         val newScale = (scale * zoom).coerceIn(minScale, maxScale)
@@ -176,48 +204,65 @@ private fun CropEditor(
                 dstSize = IntSize((iw * scale).roundToInt(), (ih * scale).roundToInt()),
                 filterQuality = FilterQuality.High,
             )
-            // Darken everything outside the frame.
-            val dim = Color.Black.copy(alpha = 0.62f)
-            drawRect(dim, Offset.Zero, Size(size.width, frameTop))
-            drawRect(dim, Offset(0f, frameTop + frameH), Size(size.width, size.height - frameTop - frameH))
-            drawRect(dim, Offset(0f, frameTop), Size(frameLeft, frameH))
-            drawRect(dim, Offset(frameLeft + frameW, frameTop), Size(size.width - frameLeft - frameW, frameH))
-            // Frame and rule-of-thirds lines.
-            drawRect(Color.White, Offset(frameLeft, frameTop), Size(frameW, frameH), style = Stroke(width = 2.dp.toPx()))
-            val thin = Color.White.copy(alpha = 0.35f)
-            for (k in 1..2) {
-                val x = frameLeft + frameW * k / 3
-                val y = frameTop + frameH * k / 3
-                drawLine(thin, Offset(x, frameTop), Offset(x, frameTop + frameH), strokeWidth = 1.dp.toPx())
-                drawLine(thin, Offset(frameLeft, y), Offset(frameLeft + frameW, y), strokeWidth = 1.dp.toPx())
+            // Everything outside the frame is darker; the frame has the round corners of a phone.
+            val corner = CornerRadius(26.dp.toPx())
+            val frame = Rect(Offset(frameLeft, frameTop), Size(frameW, frameH))
+            outside.rewind()
+            outside.fillType = PathFillType.EvenOdd
+            outside.addRect(Rect(Offset.Zero, size))
+            outside.addRoundRect(RoundRect(frame, corner))
+            drawPath(outside, Backdrop.copy(alpha = 0.72f))
+            // Rule-of-thirds lines while the picture moves, and the frame.
+            val thin = Color.White.copy(alpha = 0.3f * lines)
+            if (lines > 0f) {
+                for (k in 1..2) {
+                    val x = frameLeft + frameW * k / 3
+                    val y = frameTop + frameH * k / 3
+                    drawLine(thin, Offset(x, frameTop), Offset(x, frameTop + frameH), strokeWidth = 1.dp.toPx())
+                    drawLine(thin, Offset(frameLeft, y), Offset(frameLeft + frameW, y), strokeWidth = 1.dp.toPx())
+                }
+            }
+            drawRoundRect(Color.White, frame.topLeft, frame.size, corner, style = Stroke(width = 2.5.dp.toPx()))
+        }
+
+        // The two gestures, in short, under the title.
+        Column(
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(tr("Нагласи изрязването"), color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GestureHint(Icons.Outlined.OpenWith, tr("Плъзни"))
+                GestureHint(Icons.Outlined.ZoomIn, tr("Приближи с два пръста"))
             }
         }
 
-        Column(
-            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(tr("Нагласи изрязването"), color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Text(
-                tr("Плъзни, за да преместиш. С два пръста – приближи. Двойно докосване – цялата снимка."),
-                color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp).widthIn(max = 480.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp)).background(Panel).padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedButton(
-                onClick = onCancel,
-                modifier = Modifier.weight(1f).height(52.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-            ) { Text(tr("Отказ"), maxLines = 1) }
-            Button(
+            // Back to how it was when the editor opened.
+            Surface(
+                onClick = {
+                    val (sc, o) = initial()
+                    scale = sc
+                    offset = o
+                },
+                shape = RoundedCornerShape(20.dp),
+                color = PanelButton,
+                contentColor = Color.White,
+                modifier = Modifier.size(54.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = tr("Върни както беше")) }
+            }
+            Surface(onClick = onCancel, shape = RoundedCornerShape(20.dp), color = PanelButton, contentColor = Color.White, modifier = Modifier.weight(1f).height(54.dp)) {
+                Box(contentAlignment = Alignment.Center) { Text(tr("Отказ"), style = MaterialTheme.typography.titleSmall, maxLines = 1) }
+            }
+            MainButton(
+                tr("Готово"),
                 onClick = {
                     val w = iw * scale
                     val h = ih * scale
@@ -230,20 +275,26 @@ private fun CropEditor(
                         ),
                     )
                 },
-                enabled = !busy,
-                modifier = Modifier.weight(1f).height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-            ) {
-                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.Black) else Text(tr("Готово"), maxLines = 1)
-            }
+                modifier = Modifier.weight(1.3f),
+                busy = busy,
+            )
         }
-        TextButton(
-            onClick = {
-                val (sc, o) = initial()
-                scale = sc
-                offset = o
-            },
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp),
-        ) { Text(tr("Върни както беше"), color = Color.White.copy(alpha = 0.85f)) }
     }
 }
+
+@Composable
+private fun GestureHint(icon: ImageVector, text: String) {
+    Row(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(PanelButton).padding(start = 9.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = SelectedOrange, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(text, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
+}
+
+/** Warm dark colours of the editor (the same by day and by night, so the picture stands out). */
+private val Backdrop = Color(0xFF17120E)
+private val Panel = Color(0xFF29221D)
+private val PanelButton = Color(0xFF3A322C)

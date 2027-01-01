@@ -1,6 +1,5 @@
 package bg.dnevnitapet.update
 
-import bg.dnevnitapet.ui.whatsNew
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,7 +59,7 @@ class UpdaterTest {
 
     @Test
     fun showsOnlyWhatIsNew() {
-        val text = whatsNew(ReleaseParser.parse(sample)!!.notes)
-        assertEquals("- Едно: нещо", text)
+        val news = ReleaseNotes.current(ReleaseParser.parse(sample)!!.notes)
+        assertEquals(listOf(ReleaseNotes.Item("Едно", "нещо")), news)
     }
 }

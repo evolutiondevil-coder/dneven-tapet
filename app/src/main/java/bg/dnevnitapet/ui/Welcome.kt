@@ -262,7 +262,7 @@ fun WhatsNewSheet(version: String, name: String, items: List<ReleaseNotes.Item>,
                     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
                         Text(item.title, style = MaterialTheme.typography.titleSmall)
                         if (item.text.isNotBlank()) {
-                            Text(item.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(item.text.keepDash().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Icons "sun", duotone (MIT, see licenses/Phosphor-MIT.txt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.35"
+        android:pathData="M184 128A56 56 0 1 1 128 72 56 56 0 0 1 184 128Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M120 40V16A8 8 0 0 1 136 16V40A8 8 0 0 1 120 40ZM192 128A64 64 0 1 1 128 64 64.07 64.07 0 0 1 192 128ZM176 128A48 48 0 1 0 128 176 48.05 48.05 0 0 0 176 128ZM58.34 69.66A8 8 0 0 0 69.66 58.34L53.66 42.34A8 8 0 0 0 42.34 53.66ZM58.34 186.34L42.34 202.34A8 8 0 0 0 53.66 213.66L69.66 197.66A8 8 0 0 0 58.34 186.34ZM192 72A8 8 0 0 0 197.66 69.66L213.66 53.66A8 8 0 0 0 202.34 42.34L186.34 58.34A8 8 0 0 0 192 72ZM197.66 186.34A8 8 0 0 0 186.34 197.66L202.34 213.66A8 8 0 0 0 213.66 202.34ZM48 128A8 8 0 0 0 40 120H16A8 8 0 0 0 16 136H40A8 8 0 0 0 48 128ZM128 208A8 8 0 0 0 120 216V240A8 8 0 0 0 136 240V216A8 8 0 0 0 128 208ZM240 120H216A8 8 0 0 0 216 136H240A8 8 0 0 0 240 120Z" />
+</vector>

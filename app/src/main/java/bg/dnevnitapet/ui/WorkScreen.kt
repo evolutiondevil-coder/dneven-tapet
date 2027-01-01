@@ -2,8 +2,10 @@ package bg.dnevnitapet.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,9 +14,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,12 +36,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -48,25 +53,19 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.TouchApp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -83,7 +82,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -106,13 +111,13 @@ import bg.dnevnitapet.work.Shift
 import bg.dnevnitapet.work.Span
 import bg.dnevnitapet.work.WorkCalendar
 import bg.dnevnitapet.work.WorkPlan
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.max
+import kotlinx.coroutines.launch
 
 /** Opens "Работен график" (the shortcut on the app's icon and the one on the home screen). */
 const val ACTION_OPEN_WORK = "bg.dnevnitapet.OPEN_WORK"
@@ -158,6 +163,9 @@ object WorkText {
     fun date(d: LocalDate): String =
         d.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", I18n.locale)).replaceFirstChar { it.uppercase() }
 
+    /** The same inside a sentence: "петък, 11 декември" (in English the days keep their capital letter). */
+    fun dateInside(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", I18n.locale))
+
     fun month(ym: YearMonth): String {
         val full = ym.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, I18n.locale)
         val name = if (full.firstOrNull()?.isDigit() == true) ym.month.getDisplayName(java.time.format.TextStyle.FULL, I18n.locale) else full
@@ -188,7 +196,8 @@ object WorkText {
         val whenText = when (ChronoUnit.DAYS.between(today, n.date)) {
             1L -> tr("утре")
             2L -> tr("вдругиден")
-            else -> date(n.date).replaceFirstChar { it.lowercase() }
+            // (The day and its month stay on one line.)
+            else -> dateInside(n.date).replace(Regex("(\\d) "), "$1\u00A0")
         }
         return tr("Следваща смяна: {0}", whenText + start)
     }
@@ -249,7 +258,7 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         WorkEmblem(34.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text(tr("Работно време"))
+                        FitText(tr("Работно време"), LocalTextStyle.current, Modifier.weight(1f))
                     }
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Назад")) } },
@@ -287,8 +296,8 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
                     )
                 }
                 item(key = "calendar") {
-                    Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                        Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
+                    Surface(shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 12.dp)) {
                             WeekdayRow()
                             HorizontalPager(state = pager, verticalAlignment = Alignment.Top) { page ->
                                 MonthGrid(
@@ -313,10 +322,10 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
                                     },
                                 )
                             }
+                            Legend(plan)
                         }
                     }
                 }
-                item(key = "legend") { Legend(plan) }
                 if (plan.active) item(key = "summary") { MonthSummary(plan, shown, today) }
                 item(key = "holidays") { MonthHolidays(plan, shown, today) }
             }
@@ -329,14 +338,14 @@ fun WorkScreen(vm: MainViewModel, onBack: () -> Unit) {
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.inverseSurface,
                     contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                     shadowElevation = 8.dp,
                     modifier = Modifier.navigationBarsPadding().padding(16.dp).fillMaxWidth(),
                 ) {
-                    Row(Modifier.padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.TouchApp, contentDescription = null, tint = SelectedOrange)
+                    Row(Modifier.padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconTile(R.drawable.ic_s_tap, Tint.ORANGE)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(tr("Докосни първия работен ден"), style = MaterialTheme.typography.titleSmall)
@@ -398,44 +407,69 @@ private fun pinShortcut(context: Context) {
 
 @Composable
 private fun IntroCard(onStart: () -> Unit) {
-    Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+    Surface(shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             WorkEmblem(88.dp, elevation = 6.dp)
-            Text(tr("Направи своя работен график"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(tr("Направи своя работен график"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
             Text(
-                tr("Избери вида – 2/2, понеделник–петък или друг – и докосни първия работен ден. Графикът се попълва сам до края на следващата година."),
+                tr("Избери вида – 2/2, понеделник–петък или друг – и докосни първия работен ден. Графикът се попълва сам до края на следващата година.").keepDash(),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(
-                onClick = onStart,
-                colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
-                modifier = Modifier.padding(top = 6.dp),
-            ) { Text(tr("Започни")) }
+            MainButton(tr("Започни"), onStart, Modifier.fillMaxWidth().padding(top = 8.dp))
         }
     }
 }
+
+/** The icon and the colour of a kind of day, the same on every panel. */
+internal val Mark?.icon: Int
+    get() = when (this) {
+        Mark.DAY -> R.drawable.ic_s_day
+        Mark.NIGHT -> R.drawable.ic_s_night
+        Mark.WORK -> R.drawable.ic_s_work
+        Mark.VACATION -> R.drawable.ic_s_vacation
+        Mark.SICK -> R.drawable.ic_s_sick
+        Mark.OFF, null -> R.drawable.ic_s_rest
+    }
+
+internal val Mark?.tint: Tint
+    get() = when (this) {
+        Mark.DAY, Mark.WORK -> Tint.ORANGE
+        Mark.NIGHT -> Tint.INDIGO
+        Mark.VACATION -> Tint.TEAL
+        Mark.SICK -> Tint.PINK
+        Mark.OFF, null -> Tint.GRAY
+    }
 
 /** Today at a glance: on shift or free, and when the next shift is. */
 @Composable
 private fun StatusCard(plan: WorkPlan, today: LocalDate) {
     val d = WorkCalendar.day(plan, today, today)
-    val working = d.works
-    val brush = if (working) {
-        Brush.linearGradient(listOf(SelectedOrange, Color(0xFFFF7A59)))
-    } else {
-        Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surfaceContainer))
+    val holiday = !d.works && d.holiday != null && d.mark == Mark.OFF
+    val (from, to) = when {
+        d.mark == Mark.NIGHT -> Color(0xFF5563DD) to Color(0xFF3541B0)
+        d.works -> SelectedOrange to Color(0xFFFF7A59)
+        d.mark == Mark.SICK -> Color(0xFFC8405F) to Color(0xFF9C2A4E)
+        holiday -> Color(0xFF7D4FD6) to Color(0xFF5237AE)
+        else -> Color(0xFF0F8072) to Color(0xFF0B5F6B)
     }
-    val ink = if (working) OnSelectedOrange else MaterialTheme.colorScheme.onSurface
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(brush).padding(20.dp)) {
-        AnimatedContent(targetState = WorkText.today(plan, d), label = "today") { line ->
+    val ink = if (d.works && d.mark != Mark.NIGHT) OnSelectedOrange else Color.White
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.linearGradient(listOf(from, to))).padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnimatedContent(targetState = WorkText.today(plan, d), label = "today", modifier = Modifier.weight(1f)) { line ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(WorkText.date(today), style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.75f))
-                Text(line, style = MaterialTheme.typography.headlineSmall, color = ink)
+                Text(WorkText.date(today), style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.8f))
+                Text(line.keepDash(), style = MaterialTheme.typography.headlineSmall, color = ink)
                 val next = WorkText.next(plan, today)
-                if (next != null) Text(next, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.85f))
+                if (next != null) Text(next, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.88f))
             }
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+            Image(painterResource(if (holiday) R.drawable.ic_s_holiday else d.mark.icon), contentDescription = null, modifier = Modifier.size(38.dp))
         }
     }
 }
@@ -449,7 +483,7 @@ private fun MonthHeader(
     onBack: () -> Unit,
     onForward: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(
             targetState = title,
             transitionSpec = {
@@ -462,11 +496,29 @@ private fun MonthHeader(
             Text(t, style = MaterialTheme.typography.headlineSmall)
         }
         if (onToday != null) {
-            TextButton(onClick = onToday) { Text(tr("Днес")) }
+            Surface(onClick = onToday, shape = RoundedCornerShape(16.dp), color = SelectedOrange, contentColor = OnSelectedOrange) {
+                Text(tr("Днес"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp))
+            }
+            Spacer(Modifier.width(8.dp))
         }
-        IconButton(onClick = onBack, enabled = canBack) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = tr("Предишен месец")) }
-        IconButton(onClick = onForward, enabled = canForward) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = tr("Следващ месец")) }
+        MonthButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Предишен месец"), canBack, onBack)
+        Spacer(Modifier.width(8.dp))
+        MonthButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Следващ месец"), canForward, onForward)
     }
+}
+
+@Composable
+private fun MonthButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    val press = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.35f),
+        interactionSource = press,
+        modifier = Modifier.size(44.dp).pressScale(press, 0.9f),
+    ) { Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = description) } }
 }
 
 @Composable
@@ -511,6 +563,7 @@ private fun MonthGrid(
     }
     // Where the wave starts: the tapped day if it is in this month, else the top left.
     val origin = wave?.first?.takeIf { YearMonth.from(it) == ym }?.let { offset + it.dayOfMonth - 1 } ?: 0
+    val days = remember(plan, ym, today) { List(ym.lengthOfMonth()) { WorkCalendar.day(plan, ym.atDay(it + 1), today) } }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (row in 0 until 6) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -520,7 +573,7 @@ private fun MonthGrid(
                     Box(Modifier.weight(1f).aspectRatio(1f)) {
                         if (dayNo in 1..ym.lengthOfMonth()) {
                             val date = ym.atDay(dayNo)
-                            val info = WorkCalendar.day(plan, date, today)
+                            val info = days[dayNo - 1]
                             val distance = max(abs(row - origin / 7), abs(col - origin % 7)).toFloat()
                             DayCell(
                                 info = info,
@@ -529,6 +582,14 @@ private fun MonthGrid(
                                 fill = { ((waveAnim.value * 7f - distance) / 1.4f).coerceIn(0f, 1f) },
                                 highlight = picking,
                                 onClick = { onDay(date) },
+                            )
+                        } else {
+                            // The days of the months around it, faint: the calendar is never half empty.
+                            Text(
+                                firstDay.plusDays(dayNo - 1L).dayOfMonth.toString(),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                                modifier = Modifier.align(Alignment.Center).padding(bottom = 8.dp).clearAndSetSemantics {},
                             )
                         }
                     }
@@ -626,51 +687,70 @@ private fun Legend(plan: WorkPlan) {
             add(tr("Болничен") to SickColor)
         }
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 6.dp)) {
+    // All five on one line, or three and two: never one alone at the end.
+    val tight = LocalDensity.current.fontScale > 1.05f || LocalConfiguration.current.screenWidthDp < 350
+    FlowRow(
+        maxItemsInEachRow = if (tight) 3 else items.size,
+        horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 12.dp),
+    ) {
         items.forEach { (name, color) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-                Spacer(Modifier.width(6.dp))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+                Spacer(Modifier.width(5.dp))
                 Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-/** The month in numbers: shifts, hours, nights, holidays at work. */
+/** The month in numbers: shifts, hours, nights, holidays at work, free days. */
 @Composable
 private fun MonthSummary(plan: WorkPlan, ym: YearMonth, today: LocalDate) {
-    val s = WorkCalendar.month(plan, ym.year, ym.monthValue, today)
-    Column {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SummaryTile(s.shifts.toString(), if (plan.kind == PlanKind.WEEKDAYS) tr("работни дни") else tr("смени"), Modifier.weight(1f))
-        SummaryTile(WorkText.hoursNumber(s.minutes), tr("часа"), Modifier.weight(1f))
-        SummaryTile(s.onHolidays.toString(), tr("на празник"), Modifier.weight(1f))
-        if (s.nights > 0) SummaryTile(s.nights.toString(), tr("нощни"), Modifier.weight(1f))
-    }
-    if (s.vacation > 0 || s.sick > 0) {
-        Text(
-            listOfNotNull(
-                tr("Отпуск: {0} дни", s.vacation).takeIf { s.vacation > 0 },
-                tr("Болничен: {0} дни", s.sick).takeIf { s.sick > 0 },
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, start = 6.dp),
-        )
-    }
+    val s = remember(plan, ym, today) { WorkCalendar.month(plan, ym.year, ym.monthValue, today) }
+    val nights = plan.kind == PlanKind.CYCLE && Shift.NIGHT in plan.cycle
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PartTitle(tr("Месецът накратко"))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SummaryTile(R.drawable.ic_s_work, Tint.ORANGE, s.shifts.toString(), if (plan.kind == PlanKind.WEEKDAYS) tr("работни дни") else tr("смени"), Modifier.weight(1f))
+            SummaryTile(R.drawable.ic_s_hours, Tint.BLUE, WorkText.hoursNumber(s.minutes), tr("часа"), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (nights) {
+                SummaryTile(R.drawable.ic_s_night, Tint.INDIGO, s.nights.toString(), tr("нощни"), Modifier.weight(1f))
+            } else {
+                val free = remember(plan, ym, today) { (1..ym.lengthOfMonth()).count { WorkCalendar.day(plan, ym.atDay(it), today).mark == Mark.OFF } }
+                SummaryTile(R.drawable.ic_s_rest, Tint.TEAL, free.toString(), tr("почивни дни"), Modifier.weight(1f))
+            }
+            SummaryTile(R.drawable.ic_s_holiday, Tint.PINK, s.onHolidays.toString(), tr("на празник"), Modifier.weight(1f))
+        }
+        if (s.vacation > 0 || s.sick > 0) {
+            fun days(n: Int) = if (n == 1) tr("1 ден") else tr("{0} дни", n)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (s.vacation > 0) SummaryTile(R.drawable.ic_s_vacation, Tint.TEAL, days(s.vacation), tr("отпуск"), Modifier.weight(1f))
+                if (s.sick > 0) SummaryTile(R.drawable.ic_s_sick, Tint.PINK, days(s.sick), tr("болничен"), Modifier.weight(1f))
+            }
+        }
     }
 }
 
 @Composable
-private fun SummaryTile(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp)) {
-        AnimatedContent(
-            targetState = value,
-            transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
-            label = "value",
-        ) { v -> Text(v, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary) }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+private fun SummaryTile(@DrawableRes icon: Int, tint: Tint, value: String, label: String, modifier: Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(icon, tint)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            AnimatedContent(
+                targetState = value,
+                transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
+                label = "value",
+            ) { v -> Text(v, style = MaterialTheme.typography.titleLarge, maxLines = 1) }
+            FitText(label, MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -679,31 +759,32 @@ private fun SummaryTile(value: String, label: String, modifier: Modifier) {
 private fun MonthHolidays(plan: WorkPlan, ym: YearMonth, today: LocalDate) {
     val list = Holidays.list(ym.year).filter { it.date.monthValue == ym.monthValue }
     if (list.isEmpty()) return
-    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Celebration, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(tr("Празници през месеца"), style = MaterialTheme.typography.titleSmall)
-            }
-            list.forEachIndexed { i, h ->
-                if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                val d = WorkCalendar.day(plan, h.date, today)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                        Text(h.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+    SettingsGroup(tr("Празници през месеца")) {
+        list.forEachIndexed { i, h ->
+            val d = WorkCalendar.day(plan, h.date, today)
+            Segment(first = i == 0) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Tint.PINK.brush), contentAlignment = Alignment.Center) {
+                        Text(h.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(WorkText.holiday(h), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(WorkText.holiday(h), style = MaterialTheme.typography.titleMedium)
                         Text(WorkText.date(h.date), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (plan.active && d.mark != null) {
-                        Text(
-                            if (d.works) tr("на работа") else tr("почиваш"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (d.works) SelectedOrange else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (d.works) SelectedOrange else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = if (d.works) OnSelectedOrange else MaterialTheme.colorScheme.onSurfaceVariant,
+                        ) {
+                            Text(
+                                if (d.works) tr("на работа") else tr("почиваш"),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -743,65 +824,78 @@ private fun PlanSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
         Column(Modifier.fillMaxWidth()) {
-        LazyColumn(
-            Modifier.weight(1f, fill = false),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item { Text(tr("Какъв е графикът ти?"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp)) }
-            items(Choice.entries.size) { i ->
-                val c = Choice.entries[i]
-                val (title, text) = when (c) {
-                    Choice.TWO_TWO -> tr("2/2 · по 12 часа") to tr("Два дни работа, два почивни")
-                    Choice.THREE_THREE -> tr("3/3 · по 12 часа") to tr("Три дни работа, три почивни")
-                    Choice.DAY_NIGHT -> tr("Ден · нощ · 2 почивни") to tr("Дневна смяна, нощна, после два почивни дни")
-                    Choice.TWO_TWO_NIGHTS -> tr("2 дневни · 2 нощни · 4 почивни") to tr("Осемдневен цикъл")
-                    Choice.WEEKDAYS -> tr("Понеделник – петък") to tr("Почивни са съботата, неделята и празниците")
-                    Choice.CUSTOM -> tr("Свой цикъл") to tr("Подреди дните сам")
-                }
-                ChoiceCard(title, text, selected = choice == c, cycle = if (c == Choice.CUSTOM) custom else c.preset?.cycle) { choice = c }
-            }
-            if (choice == Choice.CUSTOM) {
-                item { CycleEditor(custom) { custom = it } }
-            }
-            item { Text(tr("Часове"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp)) }
-            if (weekdays) {
-                item { TimeRow(tr("Работни часове"), draft.workFrom, draft.workTo) { timeOf = "work" } }
-            } else {
-                if (cycle?.contains(Shift.DAY) == true) item { TimeRow(tr("Дневна смяна"), draft.dayFrom, draft.dayTo) { timeOf = "day" } }
-                if (cycle?.contains(Shift.NIGHT) == true) item { TimeRow(tr("Нощна смяна"), draft.nightFrom, draft.nightTo) { timeOf = "night" } }
-            }
-            if (!weekdays) {
-                item { Text(tr("Почивам на празници"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp)) }
+            LazyColumn(
+                Modifier.weight(1f, fill = false),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 item {
-                    Text(
-                        tr("На смени обикновено се работи и по празниците. Избери в кои дни не се работи."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                val free = listOf(
-                    Holidays.NEW_YEAR to tr("1 януари – Нова година"),
-                    Holidays.CHRISTMAS to tr("25 декември – Коледа"),
-                    Holidays.EASTER to tr("Великден"),
-                )
-                items(free.size) { i ->
-                    val (id, name) = free[i]
-                    SwitchLine(name, draft.allHolidaysFree || id in draft.freeHolidays, enabled = !draft.allHolidaysFree) { on ->
-                        draft = draft.copy(freeHolidays = if (on) draft.freeHolidays + id else draft.freeHolidays - id)
+                    Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconTile(R.drawable.ic_s_calendar, Tint.ORANGE, 48.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Text(tr("Какъв е графикът ти?"), style = MaterialTheme.typography.titleLarge)
                     }
                 }
+                items(Choice.entries.size) { i ->
+                    val c = Choice.entries[i]
+                    val (title, text) = when (c) {
+                        Choice.TWO_TWO -> tr("2/2 · по 12 часа") to tr("Два дни работа, два почивни")
+                        Choice.THREE_THREE -> tr("3/3 · по 12 часа") to tr("Три дни работа, три почивни")
+                        Choice.DAY_NIGHT -> tr("Ден · нощ · 2 почивни") to tr("Дневна смяна, нощна, после два почивни дни")
+                        Choice.TWO_TWO_NIGHTS -> tr("2 дневни · 2 нощни · 4 почивни") to tr("Осемдневен цикъл")
+                        Choice.WEEKDAYS -> tr("Понеделник – петък") to tr("Почивни са съботата, неделята и празниците")
+                        Choice.CUSTOM -> tr("Свой цикъл") to tr("Подреди дните сам")
+                    }
+                    OptionCard(
+                        title, text, selected = choice == c, onClick = { choice = c },
+                        under = { CyclePreview(if (c == Choice.CUSTOM) custom else c.preset?.cycle, Modifier.padding(top = 9.dp)) },
+                        details = if (c == Choice.CUSTOM) ({ CycleEditor(custom) { custom = it } }) else null,
+                    )
+                }
                 item {
-                    SwitchLine(tr("Всички официални празници"), draft.allHolidaysFree) { on -> draft = draft.copy(allHolidaysFree = on) }
+                    SettingsGroup(tr("Часове"), Modifier.padding(top = 10.dp)) {
+                        fun hours(from: Int, to: Int) = "${WorkText.time(from)} – ${WorkText.time(to)}"
+                        if (weekdays) {
+                            LinkRow(R.drawable.ic_s_work, Tint.ORANGE, tr("Работни часове"), hours(draft.workFrom, draft.workTo), first = true) { timeOf = "work" }
+                        } else {
+                            val day = cycle?.contains(Shift.DAY) == true
+                            if (day) LinkRow(R.drawable.ic_s_day, Tint.ORANGE, tr("Дневна смяна"), hours(draft.dayFrom, draft.dayTo), first = true) { timeOf = "day" }
+                            if (cycle?.contains(Shift.NIGHT) == true) {
+                                LinkRow(R.drawable.ic_s_night, Tint.INDIGO, tr("Нощна смяна"), hours(draft.nightFrom, draft.nightTo), first = !day) { timeOf = "night" }
+                            }
+                        }
+                    }
+                }
+                if (!weekdays) {
+                    item {
+                        SettingsGroup(tr("Почивам на празници"), Modifier.padding(top = 10.dp)) {
+                            val free = listOf(
+                                Triple(Holidays.NEW_YEAR, R.drawable.ic_s_sparkle to Tint.BLUE, tr("Нова година") to tr("1 януари")),
+                                Triple(Holidays.EASTER, R.drawable.ic_s_easter to Tint.PINK, tr("Великден") to tr("Само в неделята")),
+                                Triple(Holidays.CHRISTMAS, R.drawable.ic_s_christmas to Tint.GREEN, tr("Коледа") to tr("25 декември")),
+                            )
+                            ToggleRow(
+                                R.drawable.ic_s_holiday, Tint.PURPLE, tr("Всички официални празници"), tr("Без смени на всички празници"),
+                                checked = draft.allHolidaysFree, first = true,
+                            ) { on -> draft = draft.copy(allHolidaysFree = on) }
+                            free.forEach { (id, look, words) ->
+                                ToggleRow(
+                                    look.first, look.second, words.first, words.second,
+                                    checked = draft.allHolidaysFree || id in draft.freeHolidays, enabled = !draft.allHolidaysFree,
+                                ) { on -> draft = draft.copy(freeHolidays = if (on) draft.freeHolidays + id else draft.freeHolidays - id) }
+                            }
+                        }
+                    }
                 }
             }
-        }
-        // The actions stay at the bottom, always in sight.
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp)) {
-            val samePattern = current.active && ((weekdays && current.kind == PlanKind.WEEKDAYS) || (!weekdays && current.kind == PlanKind.CYCLE && current.cycle == cycle))
-            Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+            // The actions stay at the bottom, always in sight.
+            Column(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val samePattern = current.active && ((weekdays && current.kind == PlanKind.WEEKDAYS) || (!weekdays && current.kind == PlanKind.CYCLE && current.cycle == cycle))
+                MainButton(
+                    if (weekdays) tr("Готово") else tr("Избери първия работен ден"),
                     onClick = {
                         if (weekdays) {
                             onWeekdays(draft.copy(kind = PlanKind.WEEKDAYS, cycle = emptyList(), anchor = ""))
@@ -810,22 +904,18 @@ private fun PlanSheet(
                         }
                     },
                     enabled = weekdays || (cycle != null && Shift.OFF in cycle && cycle.any { it != Shift.OFF }),
-                    colors = ButtonDefaults.buttonColors(containerColor = SelectedOrange, contentColor = OnSelectedOrange),
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) { Text(if (weekdays) tr("Готово") else tr("Избери първия работен ден")) }
-                if (samePattern) {
-                    // Only hours or holidays changed: the days stay where they are.
-                    OutlinedButton(onClick = { onSaveSame(draft.copy(kind = current.kind, cycle = current.cycle, anchor = current.anchor)) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(tr("Запази, без да местиш дните"))
-                    }
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 if (current.active) {
-                    TextButton(onClick = { askDelete = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text(tr("Изтрий графика"), color = MaterialTheme.colorScheme.error)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SoftButton(tr("Изтрий графика"), { askDelete = true }, Modifier.weight(1f), danger = true)
+                        // Only hours or holidays changed: the days stay where they are.
+                        if (samePattern) {
+                            SoftButton(tr("Запази промените"), { onSaveSame(draft.copy(kind = current.kind, cycle = current.cycle, anchor = current.anchor)) }, Modifier.weight(1f))
+                        }
                     }
                 }
             }
-        }
         }
     }
 
@@ -852,44 +942,29 @@ private fun PlanSheet(
         }
     }
     if (askDelete) {
-        AlertDialog(
-            onDismissRequest = { askDelete = false },
-            title = { Text(tr("Да изтрия ли графика?")) },
-            text = { Text(tr("Смените и промените по дни се изтриват. Празниците остават в календара.")) },
-            confirmButton = { TextButton(onClick = { askDelete = false; onDelete() }) { Text(tr("Изтрий"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { askDelete = false }) { Text(tr("Отказ")) } },
+        AskDialog(
+            R.drawable.ic_s_delete, Tint.PINK,
+            title = tr("Да изтрия ли графика?"),
+            text = tr("Смените и промените по дни се изтриват. Празниците остават в календара."),
+            confirm = tr("Изтрий"),
+            danger = true,
+            onConfirm = {
+                askDelete = false
+                onDelete()
+            },
+            onDismiss = { askDelete = false },
         )
     }
 }
 
+/** The cycle as little bars (or a week for Monday–Friday). */
 @Composable
-private fun ChoiceCard(title: String, text: String, selected: Boolean, cycle: List<Shift>?, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = if (selected) SelectedOrange.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
-        border = if (selected) BorderStroke(2.dp, SelectedOrange) else null,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(10.dp))
-            CyclePreview(cycle)
-        }
-    }
-}
-
-/** The cycle as little squares (or a week for Monday–Friday). */
-@Composable
-private fun CyclePreview(cycle: List<Shift>?) {
+private fun CyclePreview(cycle: List<Shift>?, modifier: Modifier = Modifier) {
     val days = cycle ?: listOf(Shift.WORK, Shift.WORK, Shift.WORK, Shift.WORK, Shift.WORK, Shift.OFF, Shift.OFF)
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         days.take(8).forEach { s ->
             Box(
-                Modifier.size(width = 9.dp, height = 18.dp).clip(RoundedCornerShape(3.dp)).background(
+                Modifier.size(width = 20.dp, height = 8.dp).clip(CircleShape).background(
                     when (s) {
                         Shift.DAY -> SelectedOrange
                         Shift.NIGHT -> NightColor
@@ -906,8 +981,8 @@ private fun CyclePreview(cycle: List<Shift>?) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CycleEditor(cycle: List<Shift>, onChange: (List<Shift>) -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Box {
+        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(tr("Докосни ден, за да го смениш: дневна → нощна → почивка"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 cycle.forEachIndexed { i, s ->
@@ -917,7 +992,7 @@ private fun CycleEditor(cycle: List<Shift>, onChange: (List<Shift>) -> Unit) {
                         else -> Triple(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.colorScheme.onSurfaceVariant, "–")
                     }
                     Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(bg).clickable {
+                        Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(bg).clickable {
                             val next = when (s) {
                                 Shift.DAY -> Shift.NIGHT
                                 Shift.NIGHT -> Shift.OFF
@@ -930,40 +1005,11 @@ private fun CycleEditor(cycle: List<Shift>, onChange: (List<Shift>) -> Unit) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { if (cycle.size > 2) onChange(cycle.dropLast(1)) }, enabled = cycle.size > 2) {
-                    Icon(Icons.Outlined.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(tr("Ден"))
-                }
-                OutlinedButton(onClick = { if (cycle.size < 14) onChange(cycle + Shift.OFF) }, enabled = cycle.size < 14) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(tr("Ден"))
-                }
-                Text(tr("{0} дни в цикъла", cycle.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("{0} дни в цикъла", cycle.size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                MonthButton(Icons.Outlined.Remove, tr("Един ден по-малко"), cycle.size > 2) { onChange(cycle.dropLast(1)) }
+                MonthButton(Icons.Outlined.Add, tr("Още един ден"), cycle.size < 14) { onChange(cycle + Shift.OFF) }
             }
         }
-    }
-}
-
-@Composable
-private fun TimeRow(title: String, from: Int, to: Int, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text("${WorkText.time(from)} – ${WorkText.time(to)}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        }
-    }
-}
-
-@Composable
-private fun SwitchLine(title: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled) { onChange(!checked) }.padding(vertical = 6.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        AppSwitch(checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -984,30 +1030,34 @@ private fun DaySheet(vm: MainViewModel, plan: WorkPlan, date: LocalDate, today: 
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(WorkText.date(date) + " " + date.year, style = MaterialTheme.typography.headlineSmall)
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (info.mark == null && info.holiday != null) IconTile(R.drawable.ic_s_holiday, Tint.PINK, 52.dp) else IconTile(info.mark.icon, info.mark.tint, 52.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(WorkText.date(date), style = MaterialTheme.typography.titleLarge)
+                    val state = when {
+                        info.mark == null -> if (plan.active) tr("Денят е извън графика.") else ""
+                        info.edited -> tr("Променено ръчно · по график: {0}", WorkText.mark(planned.mark).lowercase(I18n.locale))
+                        info.freeForHoliday -> tr("По график – почиваш заради празника")
+                        else -> WorkText.mark(info.mark) + " · " + tr("По график").lowercase(I18n.locale)
+                    }
+                    if (state.isNotEmpty()) Text(state.keepDash(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             info.holiday?.let { h ->
-                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Celebration, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(WorkText.holiday(h), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Celebration, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(WorkText.holiday(h), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
             if (info.mark != null) {
-                Text(WorkText.mark(info.mark), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (info.edited) tr("Променено ръчно · по график: {0}", WorkText.mark(planned.mark).lowercase(I18n.locale))
-                    else if (info.freeForHoliday) tr("По график – почиваш заради празника")
-                    else tr("По график"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val times = info.times
-                if (times != null) {
+                info.times?.let { times ->
                     DayTimesRow(
                         times = times,
                         shift = WorkCalendar.times(plan, info.mark),
@@ -1016,27 +1066,23 @@ private fun DaySheet(vm: MainViewModel, plan: WorkPlan, date: LocalDate, today: 
                         onReset = { vm.setWorkTimes(date, null) },
                     )
                 }
-                Text(tr("Смени деня"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val choices = buildList {
-                        if (plan.kind == PlanKind.WEEKDAYS) add(Mark.WORK) else { add(Mark.DAY); add(Mark.NIGHT) }
-                        add(Mark.OFF); add(Mark.VACATION); add(Mark.SICK)
-                    }
-                    choices.forEach { m ->
-                        ChoiceChip(selected = info.mark == m, onClick = { vm.setWorkDay(date, m) }, label = { Text(WorkText.mark(m)) })
-                    }
+                PartTitle(tr("Смени деня"), Modifier.padding(top = 6.dp))
+                val choices = buildList {
+                    if (plan.kind == PlanKind.WEEKDAYS) add(Mark.WORK) else { add(Mark.DAY); add(Mark.NIGHT) }
+                    add(Mark.OFF); add(Mark.VACATION); add(Mark.SICK)
                 }
-                if (info.edited) {
-                    TextButton(onClick = { vm.setWorkDay(date, null) }) { Text(tr("Върни по график")) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    choices.forEach { m -> MarkTile(m, choices, info.mark == m, Modifier.weight(1f)) { vm.setWorkDay(date, m) } }
                 }
-            } else if (plan.active) {
-                Text(tr("Денят е извън графика."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (info.edited) SoftButton(tr("Върни по график"), { vm.setWorkDay(date, null) }, Modifier.fillMaxWidth())
             }
-            OutlinedTextField(
+            TextField(
                 value = note,
                 onValueChange = { note = it.take(200) },
                 label = { Text(tr("Бележка")) },
                 placeholder = { Text(tr("напр. размяна с колега")) },
+                shape = RoundedCornerShape(20.dp),
+                colors = softFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -1050,7 +1096,7 @@ private fun DaySheet(vm: MainViewModel, plan: WorkPlan, date: LocalDate, today: 
             for (n in 1..4) if (shift.minutes > n * 60) add(tr("{0} ч по-малко", n) to Span(shift.from, Math.floorMod(shift.to - n * 60, 24 * 60)))
         }
         TimeRangeDialog(
-            title = tr("Часове за {0}", WorkText.date(date).replaceFirstChar { it.lowercase(I18n.locale) }),
+            title = tr("Часове за {0}", WorkText.dateInside(date)),
             note = tr("Денят е бил по-кратък или по-дълъг? Промени началото или края – часовете за месеца се смятат наново."),
             initial = times,
             suggestions = quick,
@@ -1062,34 +1108,68 @@ private fun DaySheet(vm: MainViewModel, plan: WorkPlan, date: LocalDate, today: 
     }
 }
 
+private fun short(mark: Mark) = when (mark) {
+    Mark.DAY -> tr("Дневна")
+    Mark.NIGHT -> tr("Нощна")
+    Mark.WORK -> tr("Работа")
+    else -> WorkText.mark(mark)
+}
+
+/** One kind of day to change to; the chosen one has an orange edge. */
+@Composable
+private fun MarkTile(mark: Mark, among: List<Mark>, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val edge by animateColorAsState(if (selected) SelectedOrange else Color.Transparent, label = "edge")
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) SelectedOrange.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(2.dp, edge),
+        modifier = modifier,
+    ) {
+        Column(
+            Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 2.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            IconTile(mark.icon, mark.tint, 40.dp)
+            FitText(short(mark), MaterialTheme.typography.labelSmall, align = Alignment.Center, among = among.map(::short))
+        }
+    }
+}
+
 /** The hours of one day: as scheduled, or changed for this day (with the way back). */
 @Composable
 private fun DayTimesRow(times: Span, shift: Span?, edited: Boolean, onEdit: () -> Unit, onReset: () -> Unit) {
     Surface(
         onClick = onEdit,
-        shape = RoundedCornerShape(20.dp),
-        color = if (edited) SelectedOrange.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainer,
-        border = if (edited) BorderStroke(1.dp, SelectedOrange.copy(alpha = 0.6f)) else null,
+        shape = RoundedCornerShape(24.dp),
+        color = if (edited) SelectedOrange.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = if (edited) 4.dp else 12.dp)) {
+        Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Schedule, contentDescription = null, tint = SelectedOrange, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(WorkText.range(times) + " · " + WorkText.length(times.minutes), style = MaterialTheme.typography.titleMedium)
+                IconTile(R.drawable.ic_s_hours, Tint.BLUE)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(WorkText.range(times), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (edited) tr("Часовете са променени") else WorkText.length(times.minutes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (edited && shift != null) {
-                        Text(tr("Часовете са променени"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
-                        Text(tr("По график: {0}", WorkText.range(shift)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        Text(tr("Докосни, за да коригираш часовете"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            WorkText.length(times.minutes) + " · " + tr("по график {0}", WorkText.range(shift)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-                TextButton(onClick = onEdit) { Text(tr("Промени")) }
+                Spacer(Modifier.width(8.dp))
+                Surface(onClick = onEdit, shape = RoundedCornerShape(14.dp), color = SelectedOrange, contentColor = OnSelectedOrange) {
+                    Text(tr("Промени"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp))
+                }
             }
-            if (edited) {
-                TextButton(onClick = onReset, modifier = Modifier.padding(start = 22.dp)) { Text(tr("Върни часовете по график")) }
-            }
+            if (edited) SoftButton(tr("Върни часовете по график"), onReset, Modifier.fillMaxWidth().padding(top = 12.dp))
         }
     }
 }
