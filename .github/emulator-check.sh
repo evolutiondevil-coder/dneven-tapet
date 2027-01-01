@@ -460,6 +460,11 @@ if [ -n "$REL" ]; then
     adb shell input keyevent KEYCODE_ENTER
     shot 25b-updated-nice-to-meet 1
     shot 25c-updated-main 7
+    # (A published version first says what is new; the builds in between have no news.)
+    if has_text "Great"; then
+      echo "OK: after an update the news are shown" | tee -a "$OUT/summary.txt"
+      tap "Great" && shot 25c2-updated-after-news 2
+    fi
     if has_text "Next"; then echo "OK: after the name the main screen is there"; else echo "FAIL: no main screen after the name"; fi | tee -a "$OUT/summary.txt"
     expect_same "the update kept the wallpaper" "$r3" "$(wallpaper_state)"
     adb shell am start -S -W -n bg.dnevnitapet/.ui.MainActivity > /dev/null
